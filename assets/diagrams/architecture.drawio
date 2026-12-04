@@ -1,0 +1,178 @@
+<mxfile host="65bd71144e">
+    <diagram id="architecture" name="VyanaDB Architecture">
+        <mxGraphModel dx="950" dy="831" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="title" value="VyanaDB — System Architecture" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=20;fontStyle=1;fontColor=#1f2328;" parent="1" vertex="1">
+                    <mxGeometry x="427" y="20" width="800" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="client_bg" value="Client Layer" style="swimlane;startSize=30;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=13;fontColor=#1f2328;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="80" width="1574" height="130" as="geometry"/>
+                </mxCell>
+                <mxCell id="c_repl" value="Interactive REPL&#10;(--data-dir)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontColor=#1f2328;" parent="client_bg" vertex="1">
+                    <mxGeometry x="30" y="45" width="160" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="c_query" value="--query / --file&#10;(batch / script)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontColor=#1f2328;" parent="client_bg" vertex="1">
+                    <mxGeometry x="220" y="45" width="160" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="c_tcp" value="TCP Client&#10;(--host --port)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontColor=#1f2328;" parent="client_bg" vertex="1">
+                    <mxGeometry x="410" y="45" width="160" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="c_jdbc" value="JDBC Driver&#10;(Java 11+)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontColor=#1f2328;" parent="client_bg" vertex="1">
+                    <mxGeometry x="600" y="45" width="160" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="c_webui" value="Browser SQL Shell&#10;(Leptos / WASM)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontColor=#1f2328;" parent="client_bg" vertex="1">
+                    <mxGeometry x="790" y="45" width="160" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="c_mcp" value="MCP Client&#10;(Bob / Claude / Codex)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontColor=#1f2328;" parent="client_bg" vertex="1">
+                    <mxGeometry x="980" y="45" width="160" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="c_s3" value="IBM COS / S3&#10;(remote storage)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontColor=#1f2328;" parent="client_bg" vertex="1">
+                    <mxGeometry x="1380" y="45" width="160" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="iface_bg" value="Interface Layer  (main.rs)" style="swimlane;startSize=30;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=13;fontColor=#1f2328;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="240" width="1574" height="130" as="geometry"/>
+                </mxCell>
+                <mxCell id="i_repl" value="REPL&#10;(raw-mode line editor)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;fontColor=#1f2328;" parent="iface_bg" vertex="1">
+                    <mxGeometry x="30" y="45" width="200" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="i_tcp" value="TCP Server&#10;(per-connection threads&#10;port 8926)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;fontColor=#1f2328;" parent="iface_bg" vertex="1">
+                    <mxGeometry x="270" y="40" width="200" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="i_webui" value="Web UI Server&#10;(Axum HTTP&#10;port 8081)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;fontColor=#1f2328;" parent="iface_bg" vertex="1">
+                    <mxGeometry x="510" y="40" width="200" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="i_mcp" value="MCP Server&#10;(Streamable HTTP&#10;port 8080)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;fontColor=#1f2328;" parent="iface_bg" vertex="1">
+                    <mxGeometry x="750" y="40" width="200" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="i_rest" value="REST API&#10;(/api/v1/execute&#10;/api/v1/tables)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;fontColor=#1f2328;" parent="iface_bg" vertex="1">
+                    <mxGeometry x="990" y="40" width="200" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="engine_bg" value="SQL Engine Layer  (engine.rs)" style="swimlane;startSize=30;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;fontSize=13;fontColor=#1f2328;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="400" width="1574" height="140" as="geometry"/>
+                </mxCell>
+                <mxCell id="e_parser" value="SQL Parser&#10;(query/parser.rs)&#10;Regex + statement split" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontColor=#1f2328;" parent="engine_bg" vertex="1">
+                    <mxGeometry x="30" y="45" width="200" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="e_exec" value="Executor&#10;(query/executor.rs)&#10;DDL / DML dispatch" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontColor=#1f2328;" parent="engine_bg" vertex="1">
+                    <mxGeometry x="270" y="45" width="200" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="e_ddl" value="DDL&#10;(tables / indexes&#10;constraints)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontColor=#1f2328;" parent="engine_bg" vertex="1">
+                    <mxGeometry x="510" y="45" width="160" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="e_dml" value="DML&#10;(select / insert&#10;update / delete)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontColor=#1f2328;" parent="engine_bg" vertex="1">
+                    <mxGeometry x="710" y="45" width="160" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="e_auth" value="Auth Engine&#10;(users / roles&#10;privileges / row policies)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontColor=#1f2328;" parent="engine_bg" vertex="1">
+                    <mxGeometry x="910" y="45" width="200" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="e_txn" value="WAL / Transactions&#10;(BEGIN / COMMIT&#10;ROLLBACK)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontColor=#1f2328;" parent="engine_bg" vertex="1">
+                    <mxGeometry x="1150" y="45" width="200" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="e_vec" value="Vector Search&#10;(L2 / cosine&#10;inner product)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontColor=#1f2328;" parent="engine_bg" vertex="1">
+                    <mxGeometry x="1390" y="45" width="160" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="mem_bg" value="Memory Layer" style="swimlane;startSize=30;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;fontSize=13;fontColor=#1f2328;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="570" width="1000" height="130" as="geometry"/>
+                </mxCell>
+                <mxCell id="m_catalog" value="Catalog Store&#10;(schema.table → TableDef&#10;JSON-backed, atomic save)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;fontColor=#1f2328;" parent="mem_bg" vertex="1">
+                    <mxGeometry x="30" y="45" width="220" height="65" as="geometry"/>
+                </mxCell>
+                <mxCell id="m_buf" value="Buffer Pool&#10;(LRU eviction&#10;pin / unpin / prefetch)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;fontColor=#1f2328;" parent="mem_bg" vertex="1">
+                    <mxGeometry x="290" y="45" width="200" height="65" as="geometry"/>
+                </mxCell>
+                <mxCell id="m_idx" value="B+ Tree Index&#10;(in-memory nodes&#10;multi-column support)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;fontColor=#1f2328;" parent="mem_bg" vertex="1">
+                    <mxGeometry x="530" y="45" width="200" height="65" as="geometry"/>
+                </mxCell>
+                <mxCell id="m_seg" value="Segment Cache&#10;(decoded zstd segments&#10;LRU, configurable cap)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;fontColor=#1f2328;" parent="mem_bg" vertex="1">
+                    <mxGeometry x="770" y="45" width="200" height="65" as="geometry"/>
+                </mxCell>
+                <mxCell id="stor_bg" value="Storage Layer" style="swimlane;startSize=30;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;fontSize=13;fontColor=#1f2328;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="730" width="1574" height="140" as="geometry"/>
+                </mxCell>
+                <mxCell id="s_seg" value="Segment Files&#10;(segments/*.zst&#10;page-based, zstd-compressed)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;fontColor=#1f2328;" parent="stor_bg" vertex="1">
+                    <mxGeometry x="30" y="45" width="220" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="s_wal" value="WAL&#10;(wal/wal.log&#10;fsync + checkpoint)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;fontColor=#1f2328;" parent="stor_bg" vertex="1">
+                    <mxGeometry x="290" y="45" width="200" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="s_manifest" value="Manifest&#10;(manifest.json + .bin&#10;segment registry)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;fontColor=#1f2328;" parent="stor_bg" vertex="1">
+                    <mxGeometry x="530" y="45" width="200" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="s_catalog_f" value="Catalog File&#10;(catalog/catalog.json&#10;atomic tmp → rename)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;fontColor=#1f2328;" parent="stor_bg" vertex="1">
+                    <mxGeometry x="770" y="45" width="160" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="s_idx_f" value="Index Files&#10;(indexes/*.idx&#10;B+ tree pages)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;fontColor=#1f2328;" parent="stor_bg" vertex="1">
+                    <mxGeometry x="970" y="45" width="150" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="s_auth_f" value="Auth Store&#10;(auth/auth.json&#10;bcrypt passwords)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;fontColor=#1f2328;" parent="stor_bg" vertex="1">
+                    <mxGeometry x="1190" y="45" width="140" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="s_cos" value="IBM COS / S3&#10;(optional remote backend&#10;HMAC Sig V4)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;fontColor=#1f2328;" parent="stor_bg" vertex="1">
+                    <mxGeometry x="1390" y="45" width="160" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_repl" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=#6c8ebf;" parent="1" source="c_repl" target="i_repl" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_tcp_c" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#6c8ebf;" parent="1" source="c_tcp" target="i_tcp" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_jdbc" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#6c8ebf;" parent="1" source="c_jdbc" target="i_tcp" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_webui_c" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#6c8ebf;" parent="1" source="c_webui" target="i_webui" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_mcp_c" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#6c8ebf;" parent="1" source="c_mcp" target="i_mcp" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_if_eng" value="Arc&lt;Mutex&lt;Engine&gt;&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#b85450;fontStyle=2;fontSize=10;" parent="1" source="i_tcp" target="e_exec" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_if_eng2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#b85450;" parent="1" source="i_repl" target="e_parser" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_if_eng3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#b85450;" parent="1" source="i_mcp" target="e_exec" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_if_eng4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#b85450;" parent="1" source="i_webui" target="e_exec" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_parse_exec" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#b85450;" parent="1" source="e_parser" target="e_exec" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_eng_mem" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#9673a6;" parent="1" source="e_exec" target="m_buf" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_eng_cat" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#9673a6;" parent="1" source="e_exec" target="m_catalog" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_eng_idx" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#9673a6;" parent="1" source="e_exec" target="m_idx" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_buf_seg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#d79b00;" parent="1" source="m_buf" target="s_seg" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_cat_cf" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#d79b00;" parent="1" source="m_catalog" target="s_catalog_f" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_idx_if" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#d79b00;" parent="1" source="m_idx" target="s_idx_f" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_txn_wal" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#d79b00;" parent="1" source="e_txn" target="s_wal" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_auth_af" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#d79b00;" parent="1" source="e_auth" target="s_auth_f" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_seg_cos" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#d79b00;dashed=1;" parent="1" source="s_seg" target="s_cos" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="arr_cos_c" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#d79b00;dashed=1;" parent="1" source="s_cos" target="c_s3" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

@@ -1,0 +1,55 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "VyanaDB REST API",
+    "description": "JSON REST API for VyanaDB — execute SQL and inspect engine state.",
+    "version": "1.0.0"
+  },
+  "servers": [{ "url": "/api/v1", "description": "Current version" }],
+  "security": [{ "basicAuth": [] }],
+  "paths": {
+    "/execute": {
+      "post": {
+        "summary": "Execute a SQL statement",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ExecuteRequest" } } }
+        },
+        "responses": {
+          "200": { "description": "Statement executed. Numeric result values are JSON numbers; everything else is a string." },
+          "400": { "description": "Statement failed (SQL error) or the request was malformed. Body: {\"success\":false,\"message\":...}" },
+          "401": { "description": "Missing or invalid credentials" }
+        }
+      }
+    },
+    "/tables": {
+      "get": { "summary": "List all tables", "responses": { "200": { "description": "Array of table names" } } }
+    },
+    "/tables/{name}": {
+      "delete": {
+        "summary": "Drop a table",
+        "parameters": [{ "name": "name", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Table dropped" },
+          "400": { "description": "Drop failed (e.g. table does not exist)" },
+          "401": { "description": "Missing or invalid credentials" }
+        }
+      }
+    },
+    "/stats": {
+      "get": { "summary": "Engine statistics", "responses": { "200": { "description": "Stats object" } } }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "basicAuth": { "type": "http", "scheme": "basic", "description": "HTTP Basic auth with a VyanaDB username and password." }
+    },
+    "schemas": {
+      "ExecuteRequest": {
+        "type": "object",
+        "required": ["sql"],
+        "properties": { "sql": { "type": "string" } }
+      }
+    }
+  }
+}
