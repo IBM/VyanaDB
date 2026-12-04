@@ -40,6 +40,8 @@ CREATE INDEX idx_users_email ON users (email);
 CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders (customer_id);
 ```
 
+On success the server replies `Index <name> created successfully`.
+
 ### Unique Index
 
 ```sql
@@ -59,7 +61,7 @@ CREATE INDEX idx_orders_date_status ON orders (order_date, status);
 VyanaDB's query engine automatically consults B+ Tree indexes during `WHERE` clause evaluation via `index_page_ids_for_where`. The index subsystem resolves matching page identifiers for:
 
 - **Equality**: `WHERE email = 'alice@example.com'`
-- **Range Queries**: `WHERE created_at > 1718000000`, `WHERE price <= 99.50`
+- **Range Queries**: `WHERE created_at > '2024-06-10 07:46:40'`, `WHERE price <= 99.50`
 - **Range Boundaries**: `WHERE age BETWEEN 18 AND 35`
 - **List Membership**: `WHERE id IN (101, 102, 103, 205)`
 

@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { navGroups } from '../data';
+import { CURRENT_VERSION } from '../data/version';
 
 interface Props {
   onNavigate?: () => void;
@@ -54,7 +55,7 @@ export default function Sidebar({ onNavigate }: Props) {
         transition={{ duration: 0.4, ease: 'easeOut' }}
       >
         <span className="inline-flex items-center gap-1.5 border border-pulse/35 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold text-pulse-bright bg-pulse/12">
-          v0.1.0
+          {CURRENT_VERSION}
         </span>
         <p className="mt-1 font-mono text-[11px] text-slate">
           Vector Search · MCP · S3/COS

@@ -18,6 +18,9 @@ Client                                      Server
   │  ─── TCP Connect to port 8926 ──────────>  │
   │  <── "VYANADB/1 OK <database>\n" ───────── │  (Greeting Handshake)
   │                                            │
+  │  ─── "SET USER u;\n" (or WITH PASSWORD) ──>│  (Login — mandatory, first)
+  │  <── JSON Response line ────────────────── │  ({"success": true, ...}\n)
+  │                                            │
   │  ─── "SELECT * FROM users;\n" ───────────> │  (Statement with semicolon)
   │  <── JSON Response line ────────────────── │  ({"success": true, ...}\n)
   │                                            │
@@ -44,7 +47,24 @@ The client **must** read this line before sending any SQL commands.
 
 ---
 
-### 2. Command Format
+### 2. Login (mandatory)
+
+Authentication is required on every connection. The first statement must be a `SET USER` login:
+
+```text
+SET USER <name> WITH PASSWORD '<password>';\n
+```
+
+- On success the server returns `{"success":true,...}` and the connection runs all later statements as that user. Each connection keeps its own identity.
+- Until the login succeeds, every other statement is rejected with `authentication required: send SET USER <name> WITH PASSWORD '<password>' first`.
+- On a failed or missing login the server closes the connection after a short delay. An unauthenticated connection that sends nothing is closed after 30 seconds.
+- User `vyana` is restricted exclusively to local CLI / embedded access and cannot connect over TCP wire protocol; create a dedicated user with a password via the local CLI first.
+- Escape single quotes in the password by doubling them (`'` becomes `''`).
+- Without TLS, credentials are sent unencrypted. See [Network & Transport Security](/docs/security/tls).
+
+---
+
+### 3. Command Format
 Clients send SQL statements as UTF-8 strings. Each statement **must terminate with a semicolon and newline**:
 
 ```text
@@ -57,7 +77,7 @@ Clients send SQL statements as UTF-8 strings. Each statement **must terminate wi
 
 ---
 
-### 3. Server Response Format
+### 4. Server Response Format
 The server responds to each statement with exactly one single-line JSON object followed by a newline (`\n`):
 
 ```json
@@ -67,8 +87,8 @@ The server responds to each statement with exactly one single-line JSON object f
   "rows_affected": 2,
   "select_columns": ["id", "username", "email"],
   "rows": [
-    ["1", "alice", "alice@example.com"],
-    ["2", "bob", "bob@example.com"]
+    {"id": 1, "username": "alice", "email": "alice@example.com"},
+    {"id": 2, "username": "bob", "email": null}
   ]
 }
 ```
@@ -79,12 +99,14 @@ The server responds to each statement with exactly one single-line JSON object f
 | `success` | `boolean` | `true` if execution succeeded; `false` on syntax or constraint errors |
 | `message` | `string` | Informational status or descriptive error text |
 | `rows_affected` | `integer` | Count of inserted, updated, or deleted records |
-| `select_columns` | `array[string]` | Header column names (present for `SELECT` queries) |
-| `rows` | `array[array[string]]` | Array of row value tuples serialized as display strings |
+| `select_columns` | `array[string]` | Ordered column names of the last result set. Always present; empty when the statement returns no rows |
+| `rows` | `array[object]` | One object per row, keyed by column name. Numeric values are JSON numbers, other values are strings, and SQL `NULL` is JSON `null` |
+
+Use `select_columns` to rebuild rows in column order.
 
 ---
 
-### 4. Error Response Example
+### 5. Error Response Example
 When a constraint fails or a query syntax error occurs:
 
 ```json
@@ -99,7 +121,7 @@ When a constraint fails or a query syntax error occurs:
 
 ---
 
-### 5. Termination
+### 6. Termination
 To close the session gracefully, the client transmits:
 
 ```text
@@ -107,3 +129,9 @@ QUIT\n
 ```
 
 The server flushes pending writes and terminates the TCP socket cleanly.
+
+---
+
+## TLS
+
+When the server runs with `tls = true`, the same protocol is carried over TLS 1.2 / 1.3 and plaintext connections are refused. Perform the TLS handshake first, then read the greeting. See [Network & Transport Security](/docs/security/tls).

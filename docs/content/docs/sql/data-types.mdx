@@ -23,8 +23,8 @@ VyanaDB provides a comprehensive set of native data types for OLTP, analytical, 
 | `TIMESTAMP` | — | Timestamp, stored as Unix nanoseconds |
 | `TIMESTAMPTZ` | `TIMESTAMP WITH TIME ZONE` | Timestamp with timezone |
 | `UUID` | — | 128-bit Universally Unique Identifier |
-| `UUID_V4` | — | Auto-generated random UUID v4 upon insertion |
-| `UUID_V7` | — | Auto-generated time-ordered UUID v7 upon insertion |
+| `UUID_V4` | — | Random UUID v4. Generated on insert when the column has `DEFAULT UUID_V4()` |
+| `UUID_V7` | — | Time-ordered UUID v7. Generated on insert when the column is the `PRIMARY KEY` or has `DEFAULT UUID_V7()` |
 | `VECTOR(n)` | — | Fixed-length array of `n` 32-bit floats (`f32`) for embeddings |
 | `BYTEA` | `BLOB`, `VARBINARY` | Raw binary byte array |
 
@@ -44,7 +44,7 @@ CREATE TABLE embeddings (
 
 ### Vector Literals
 
-Vector values can be inserted using JSON-style arrays or comma-separated brackets:
+Vector values are written as bracketed float arrays. The surrounding square brackets are required; `'0.1, 0.2'` without brackets is rejected:
 
 ```sql
 INSERT INTO embeddings VALUES
@@ -57,18 +57,20 @@ Vector columns enforce dimensionality checks on insertion: attempting to insert 
 
 ## UUID Types
 
-VyanaDB natively supports UUID generation at insert time:
+`UUID_V4` and `UUID_V7` columns hold generated UUIDs, but a column left out of an `INSERT` is stored as `NULL` unless it is the `PRIMARY KEY` (a `UUID_V7` primary key is generated automatically). Request generation explicitly with a `DEFAULT`:
 
 ```sql
 CREATE TABLE sessions (
-    id         UUID_V7 PRIMARY KEY, -- Automatically generates time-ordered UUID v7
-    trace_id   UUID_V4,             -- Automatically generates random UUID v4
+    id         UUID_V7 PRIMARY KEY,              -- generated automatically
+    trace_id   UUID_V4 DEFAULT UUID_V4(),        -- generated when omitted
+    other_id   UUID_V7 DEFAULT UUID_V7(),        -- generated when omitted
     user_id    BIGINT
 );
 
--- id and trace_id are populated automatically if omitted:
 INSERT INTO sessions (user_id) VALUES (42);
 ```
+
+Without `DEFAULT UUID_V4()` / `DEFAULT UUID_V7()`, `trace_id` and `other_id` would be `NULL` in the row above.
 
 ---
 
@@ -76,3 +78,18 @@ INSERT INTO sessions (user_id) VALUES (42);
 
 - **`DATE`**: Stored internally as 64-bit Unix seconds.
 - **`TIMESTAMP` / `TIMESTAMPTZ`**: Stored as 64-bit Unix nanoseconds for sub-microsecond precision.
+
+### Writing TIMESTAMP values
+
+- Write `TIMESTAMP` values as `'YYYY-MM-DD HH:MM:SS'` strings. Integer literals are rejected on `INSERT` (`integer value is not valid for a column of type Timestamp`), and `WHERE t < 1718000000` fails with `operator does not exist: timestamp integer`. Compare against a string instead: `WHERE t < '2024-06-10 07:46:40'`.
+- A date-only string is **not** accepted for a `TIMESTAMP` column. Add a time: `'2024-02-29 00:00:00'`.
+- `DEFAULT <integer>` on a `TIMESTAMP` column is read as **nanoseconds** since the Unix epoch, not seconds, so `DEFAULT 1718000000` gives `1970-01-01 00:00:01`. Use a string default or `DEFAULT NOW()`.
+
+---
+
+## SQL Text Must Be ASCII
+
+A non-ASCII character anywhere in an SQL statement is rejected with `parse error: non-ASCII characters in SQL statements are not supported`, for example `INSERT INTO t VALUES (1, 'héllo')`.
+
+- **Loading data is not affected.** [`LOAD DATA INFILE`](/docs/sql/bulk-loading) reads UTF-8 files, so non-ASCII text in CSV, JSON and JSONL files is stored and returned correctly.
+- **Escapes are not decoded.** `'h\u00e9llo'` is accepted but stored as the literal characters `h\u00e9llo`, not `héllo`.

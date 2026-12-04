@@ -12,7 +12,7 @@ VyanaDB can be queried from Python applications using the TCP wire protocol sock
 
 ## 1. Native TCP Wire Client
 
-VyanaDB uses a line-delimited TCP protocol on port `8926`. Every statement terminates with a semicolon (`;\n`), and the server responds with a JSON line.
+VyanaDB uses a line-delimited TCP protocol on port `8926`. Every statement terminates with a semicolon (`;\n`), and the server responds with a JSON line. The first statement on every connection must be a `SET USER` login (user `vyana` is local-only and rejected over TCP, so use a user created via the local CLI); otherwise the server rejects SQL and closes the connection.
 
 ### Complete Client Implementation
 
@@ -21,13 +21,20 @@ import socket
 import json
 
 class VyanaDB:
-    def __init__(self, host="127.0.0.1", port=8926):
+    def __init__(self, host="127.0.0.1", port=8926, user="admin", password="mypassword"):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.sock.connect((host, port))
         self.reader = self.sock.makefile("r", encoding="utf-8")
         
         # Read server greeting handshake: VYANADB/1 OK <database>
         self.greeting = self.reader.readline().strip()
+
+        # Mandatory login. Single quotes in the password are doubled.
+        pw = password.replace("'", "''")
+        resp = self.query(f"SET USER {user} WITH PASSWORD '{pw}'")
+        if not resp.get("success"):
+            self.sock.close()
+            raise PermissionError(resp.get("message", "login failed"))
 
     def query(self, sql: str) -> dict:
         stmt = sql.strip().rstrip(";") + ";\n"
@@ -53,7 +60,7 @@ class VyanaDB:
 ### Usage Example
 
 ```python
-with VyanaDB() as db:
+with VyanaDB(user="admin", password="mypassword") as db:
     # Create table
     db.query("CREATE TABLE IF NOT EXISTS items (id SERIAL PRIMARY KEY, name TEXT, vec VECTOR(3));")
     
@@ -78,11 +85,12 @@ import requests
 
 response = requests.post(
     "http://127.0.0.1:8081/api/v1/execute",
+    auth=("admin", "mypassword"),    # user created via the local CLI (vyana is rejected)
     json={"sql": "SELECT * FROM items LIMIT 10;"}
 )
 
 data = response.json()
-print("Columns:", data["columns"])
+print(response.status_code, data["success"])   # a failed statement returns HTTP 400
 print("Rows:", data["rows"])
 ```
 

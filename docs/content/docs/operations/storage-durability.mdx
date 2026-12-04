@@ -27,7 +27,7 @@ Segments are allocated on-disk as append-only files based on the configured prof
 
 ## Write-Ahead Logging (WAL) & Durability
 
-Every data mutation (`INSERT`, `UPDATE`, `DELETE`) writes a binary log record to the WAL before updating pages in memory:
+Every data mutation (`INSERT`, `UPDATE`, `DELETE`) writes a binary log record to the WAL before updating pages in memory. `INSERT`, `UPDATE` and `DELETE` records all carry the **full page image**, which makes replay idempotent: recovery can redo a record without knowing what the page held before.
 
 ```ini
 [storage]
@@ -36,8 +36,36 @@ wal_checkpoint_every = 100000   # Auto-checkpoint every 100,000 log records
 wal_flush_buf        = 10000    # Records buffered before forcing a disk flush
 ```
 
+### Checkpoints
+
+Data-page writes land in the in-memory active segment and reach disk when that segment is sealed. The WAL is therefore only truncated **after** the buffer pool is flushed and the data is sealed to a segment:
+
+- **Automatic**: the engine checkpoints once `wal_checkpoint_every` records have accumulated. The check runs after each statement.
+- **Deferred during transactions**: while an explicit transaction (`BEGIN` … `COMMIT`) is open, the checkpoint is postponed. Truncating the WAL would drop the transaction's `Begin` record and it could no longer be redone.
+- **Clean shutdown**: the buffer pool is flushed, the active segment is sealed and the WAL is truncated.
+
 ### Crash Recovery
-During startup, VyanaDB reads the WAL from the last valid checkpoint and replays all committed transactions to ensure consistency.
+
+If the process is killed before a clean shutdown (`kill -9`, power loss, node failure), the WAL holds the only copy of pages that were not yet sealed. On startup, VyanaDB:
+
+1. Reads the WAL records since the last checkpoint.
+2. Selects the final full-page image of each page written by a **committed** transaction (the latest commit wins when several touch the same page).
+3. Re-applies those images, seals them to a segment and registers them in the manifest.
+4. Truncates the WAL, and logs `WAL recovery: redid N page(s)`.
+
+The WAL is truncated only after the redo is durable, so a crash during recovery simply repeats it on the next start.
+
+The following WAL records are **not** redone:
+
+- Transactions that aborted or never committed (the crash rolled them back).
+- Everything between a `BulkLoadBegin` and its `BulkLoadCommit`/`BulkLoadAbort`. Bulk loads are made durable by a flush plus a manifest commit, never by replay, so a half-finished load is not resurrected.
+- Records whose payload is not a whole page, such as DDL markers.
+
+> **Limitation:** The WAL carries no before-images. If a segment holding the pages of an uncommitted transaction was sealed mid-transaction, those pages are not undone on recovery.
+
+### Graceful Shutdown
+
+On `SIGTERM` or `SIGINT` (`docker stop`, `kubectl delete pod`, Ctrl+C) the server waits for any in-flight statement, flushes the buffer pool, seals the active segment, truncates the WAL and exits with status `0`. In a container the server runs as PID 1 so it receives the signal directly. See [Installation](/docs/installation#docker--podman).
 
 ---
 
@@ -55,13 +83,34 @@ This guarantees that power failures or crashes never leave metadata in a corrupt
 
 ## Remote S3 / IBM COS Storage
 
-When `--storage s3` is enabled, VyanaDB writes segment blocks to remote object storage using custom AWS Signature V4 signing without external SDK overhead:
+When `--storage s3` is enabled, VyanaDB writes segments, manifest, catalog, auth and indexes to remote object storage under the `vyana/` prefix, using custom AWS Signature V4 signing without external SDK overhead. The **WAL and logs stay on the local data directory**, so keep a persistent volume attached in S3 mode.
 
 ```ini
 storage           = s3
-aws_s3_endpoint   = https://s3.us-south.cloud-object-storage.appdomain.cloud
-aws_s3_access_key = <HMAC_ACCESS_KEY>
-aws_s3_secret_key = <HMAC_SECRET_KEY>
-aws_s3_bucket     = my-vyanadb-bucket
-aws_s3_region     = us-south
+s3_endpoint   = https://s3.us-south.cloud-object-storage.appdomain.cloud
+s3_access_key = <HMAC_ACCESS_KEY>
+s3_secret_key = <HMAC_SECRET_KEY>
+s3_bucket     = my-vyanadb-bucket
+s3_region     = us-south
 ```
+
+### Google Cloud Storage
+
+Google Cloud Storage works through its S3-interoperable API. Create an HMAC key for a service account, then use the HMAC access ID and secret as the access and secret keys:
+
+```ini
+storage       = s3
+s3_endpoint   = https://storage.googleapis.com
+s3_access_key = <GCS_HMAC_ACCESS_ID>
+s3_secret_key = <GCS_HMAC_SECRET>
+s3_bucket     = my-vyanadb-bucket
+```
+
+VyanaDB detects the GCS endpoint automatically and signs requests with region `auto` unless you set a region other than the `us-south` default. The startup connection check lists a single object instead of using `HeadBucket`, so the service account only needs object-level permissions (it does not need `storage.buckets.get`).
+
+Notes:
+
+- The endpoint is the **regional host only**. Do not put the bucket name in the host name: objects are addressed as `<endpoint>/<bucket>/<key>`. Only IBM COS has been tested.
+- In S3 mode the catalog is read from the bucket, so VyanaDB does not compare the local `catalog.json` stamp before each statement. This prevents new tables from being dropped by a reload from the bucket.
+- `BACKUP` and `RESTORE` are unavailable in S3 mode.
+- When running in a container, the entrypoint writes these settings to `vyanadb.config` with file mode `600` so the secret key does not appear in process arguments. See [Installation](/docs/installation#environment-variables).

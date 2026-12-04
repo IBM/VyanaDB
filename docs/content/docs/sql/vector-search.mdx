@@ -127,3 +127,15 @@ def insert_embedding(doc_id, title, vector, host='127.0.0.1', port=8926):
     return res
 ```
 
+---
+
+## Limitations
+
+- **Exact search only**: each query computes the exact distance over all candidate rows. There is no approximate-nearest-neighbour index (HNSW / IVF) yet.
+- **Direct distance sorts are ascending only**: `ORDER BY embedding <=> '[...]' DESC` is rejected. Sort a similarity alias `DESC` instead.
+- **The distance must be the only sort key**: `ORDER BY embedding <=> '[...]', id` is rejected.
+- **Quote the query vector in `ORDER BY`**: use `'[1,0,0]'`, not `[1,0,0]`.
+- **Brackets are required in vector literals**: a value without surrounding `[` `]` is rejected.
+- **`WHERE` thresholds must be numeric literals**, and the left side must be a vector column.
+- **NULL handling**: rows with a NULL vector, a wrong-length query vector, or (for cosine) a zero vector have a NULL distance and never match a `WHERE` threshold. Over the TCP, REST and MCP interfaces a NULL is returned as JSON `null`.
+- **Dimensions are enforced on `INSERT`**: a wrong-length vector errors immediately.

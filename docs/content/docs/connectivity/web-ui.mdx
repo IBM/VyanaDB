@@ -19,11 +19,15 @@ When started, access the UI at:
 http://127.0.0.1:8081/
 ```
 
+With `tls = true` the Web UI is served over HTTPS (`https://127.0.0.1:8081/`) using TLS 1.2 / 1.3; see [Network & Transport Security](/docs/security/tls).
+
+> **Security:** The Web UI uses HTTP Basic authentication. Without `tls = true` it is plain HTTP, so enable TLS or put a TLS-terminating proxy in front of it before exposing it outside a trusted network. In Kubernetes, enabling it creates a separate `<release>-webui` Service (`NodePort` by default); see [Installation](/docs/installation#web-ui-and-mcp).
+
 ---
 
 ## Features
 
-- **Interactive WASM SQL Shell**: Execute SQL queries and view tabular results directly in any modern browser.
+- **Interactive WASM SQL Shell**: Execute SQL queries and view tabular results directly in any modern browser. Log in with a user and password created via local CLI.
 - **REST Endpoints**: Programmatically run SQL queries, inspect tables, and retrieve engine telemetry.
 - **Interactive Swagger Docs**: Test API endpoints live via Swagger UI at `/api/v1/docs`.
 
@@ -33,20 +37,23 @@ http://127.0.0.1:8081/
 
 | Endpoint | Method | Description | Request Body / Params |
 |---|---|---|---|
-| `/` | GET | Serves the Leptos WASM Browser SQL Shell | — |
+| `/` | GET | Serves the Leptos WASM Browser SQL Shell (no credentials needed, so the login form can load; it contains no data) | — |
 | `/api/v1/execute` | POST | Execute a SQL statement | `{"sql": "SELECT * FROM users;"}` |
 | `/api/v1/tables` | GET | List all table names in the current database | — |
 | `/api/v1/tables/:name` | DELETE | Drop the specified table | — |
 | `/api/v1/stats` | GET | Retrieve engine stats (data directory, version, table list) | — |
-| `/api/v1/openapi.json` | GET | OpenAPI 3.0 JSON specification | — |
-| `/api/v1/docs` | GET | Swagger UI documentation browser | — |
+| `/api/v1/openapi.json` | GET | OpenAPI 3.0 JSON specification (requires Basic auth) | — |
+| `/api/v1/docs` | GET | Swagger UI documentation browser (requires Basic auth) | — |
 
 ---
 
 ### Example: Executing SQL via REST
 
+Every `/api/v1` data endpoint, the OpenAPI document and the Swagger UI require HTTP Basic credentials of a user created via the local CLI with a password. Built-in user `vyana` is restricted to local CLI and is rejected on the Web UI / REST API with `401`.
+
 ```bash
 curl -X POST http://127.0.0.1:8081/api/v1/execute \
+  -u "admin:mypassword" \
   -H "Content-Type: application/json" \
   -d '{"sql": "SELECT * FROM users;"}'
 ```
@@ -58,7 +65,14 @@ Response:
   "message": "1 row(s) returned",
   "rows_affected": 1,
   "rows": [
-    {"id": "1", "name": "Alice", "email": "alice@example.com"}
+    {"id": 1, "name": "Alice", "email": "alice@example.com"}
   ]
 }
 ```
+
+### Response Conventions
+
+- Numeric result values are returned as JSON numbers; everything else (text, dates, values such as `"007"`) is a string. Integers that cannot be represented exactly are kept as strings.
+- SQL `NULL` is returned as JSON `null`.
+- A failed SQL statement returns HTTP `400` with `{"success": false, "message": "..."}`. Missing or invalid credentials return `401`.
+- Opening `/api/v1/docs` in a browser without credentials shows a Basic-auth login prompt.

@@ -1,17 +1,17 @@
 ---
 title: Installation
-description: Install VyanaDB on Linux, macOS, or Windows from pre-built binaries, cross-compilation scripts, or Docker/Podman.
+description: Install VyanaDB on Linux, macOS, or Windows from pre-built binaries, Docker/Podman, or the Kubernetes Helm chart.
 ---
 
 ## Pre-built Binaries
 
-Pre-built standalone binaries are attached to each [GitHub release](https://github.com/ibm/vyanadb/releases). Download the archive for your platform, extract it, and run the binary directly — no runtime dependencies required.
+Pre-built standalone binaries are attached to each [GitHub release](https://github.com/IBM/VyanaDB/releases). Download the archive for your platform, extract it, and run the binary directly — no runtime dependencies required.
 
 ### Download & Run (Linux AMD64 example)
 
 ```bash
 # Download binary
-curl -LO https://github.com/ibm/vyanadb/releases/latest/download/vyanadb-linux-amd64
+curl -LO https://github.com/IBM/VyanaDB/releases/latest/download/vyanadb-linux-amd64
 
 # Make executable
 chmod +x vyanadb-linux-amd64
@@ -20,7 +20,7 @@ chmod +x vyanadb-linux-amd64
 ./vyanadb-linux-amd64 --data-dir ./mydb
 ```
 
-For all platforms, grab the latest release archive from **[github.com/ibm/vyanadb/releases](https://github.com/ibm/vyanadb/releases)**.
+For all platforms, grab the latest release archive from **[github.com/IBM/VyanaDB/releases](https://github.com/IBM/VyanaDB/releases)**.
 
 ### Available Targets
 
@@ -58,7 +58,11 @@ docker run -d \
   <your-registry>/vyanadb:<version>
 ```
 
+The server runs as PID 1 and handles `SIGTERM`/`SIGINT` (`docker stop`, `podman stop`, pod deletion): it flushes the buffer pool, seals the active segment, truncates the WAL and exits cleanly, so no committed data is lost. After a hard kill (`kill -9`, node failure), committed data is recovered from the WAL on the next start. See [Storage & Durability](/docs/operations/storage-durability).
+
 ### Environment Variables
+
+The entrypoint regenerates `<data-dir>/vyanadb.config` from these variables on every start, so changes to the environment always take effect.
 
 | Variable | Default | Description |
 |---|---|---|
@@ -67,4 +71,145 @@ docker run -d \
 | `VYANADB_PORT` | `8926` | TCP port |
 | `VYANADB_DATABASE` | `vyanadb` | Logical database name in greeting |
 | `VYANADB_SEGMENT_SIZE` | `dev` | Segment size preset (`dev` / `medium` / `large`) |
+| `VYANADB_WEB_UI` | `false` | Enable the [Web UI](/docs/connectivity/web-ui) |
+| `VYANADB_WEB_UI_PORT` | `8081` | Web UI HTTP port |
+| `VYANADB_MCP` | `false` | Enable the [MCP server](/docs/connectivity/mcp) |
+| `VYANADB_MCP_PORT` | `8080` | MCP server HTTP port |
+| `VYANADB_TLS` | `false` | Serve the TCP server, Web UI and MCP over TLS 1.2 / 1.3. Requires `VYANADB_TLS_CERT` and `VYANADB_TLS_KEY`; plaintext is then refused |
+| `VYANADB_TLS_CERT` | — | Path to the PEM certificate chain inside the container (mount it, e.g. `-v ./certs:/certs:ro`) |
+| `VYANADB_TLS_KEY` | — | Path to the PEM private key inside the container |
+| `VYANADB_TLS_MIN_VERSION` | `1.2` | Oldest accepted TLS version: `1.2` or `1.3` |
+| `VYANADB_STORAGE` | `local` | Storage backend: `local` or `s3` (case-insensitive; any other value stops the container) |
+| `VYANADB_S3_ENDPOINT` | — | S3 mode only. Regional endpoint URL, e.g. `https://s3.<region>.cloud-object-storage.appdomain.cloud` (required) |
+| `VYANADB_S3_BUCKET` | — | S3 mode only. Bucket name (required) |
+| `VYANADB_S3_ACCESS_KEY` | — | S3 mode only. Access key / HMAC key ID (required) |
+| `VYANADB_S3_SECRET_KEY` | — | S3 mode only. Secret key (required) |
+| `VYANADB_S3_REGION` | `us-south` | S3 mode only. Region name used for request signing |
+
+For TLS, see [Network & Transport Security](/docs/security/tls#native-tls-tls-12--tls-13).
+
+When `VYANADB_STORAGE=s3`, the S3 settings are written to `vyanadb.config` (file mode `600`), not passed as command-line flags, so the secret key never appears in the process arguments. The entrypoint logs only the bucket and endpoint, never the keys.
+
+---
+
+## Kubernetes (Helm Chart)
+
+The chart in `deploy/helm/vyanadb` of the VyanaDB repository runs VyanaDB as a single-replica StatefulSet with a persistent volume. It pulls `icr.io/cpopen/vyanadb` at the chart's `appVersion`.
+
+> VyanaDB is a single-node database. Keep `replicas: 1`; the chart does not support scaling out.
+
+### Install (local storage)
+
+```bash
+helm upgrade --install vyanadb deploy/helm/vyanadb
+```
+
+Data, WAL and logs live on a 5 Gi persistent volume (`persistence.size`). After a pod restart, forced deletion or `kill -9`, committed data is recovered from the write-ahead log on startup.
+
+### Install (S3 / IBM Cloud Object Storage)
+
+In S3 mode the segments, catalog, auth and indexes are stored in your bucket under the `vyana/` prefix. The WAL and logs stay on the persistent volume, so keep `persistence.enabled=true`.
+
+1. Create a Secret that holds the HMAC credentials. This keeps the keys out of Helm values and release history:
+
+   ```bash
+   kubectl create secret generic vyanadb-cos \
+     --from-literal=access-key="$COS_ACCESS_KEY" \
+     --from-literal=secret-key="$COS_SECRET_KEY"
+   ```
+
+2. Install the chart and point it at the Secret:
+
+   ```bash
+   helm upgrade --install vyanadb deploy/helm/vyanadb \
+     --set config.storage=s3 \
+     --set s3.endpoint=https://s3.us-south.cloud-object-storage.appdomain.cloud \
+     --set s3.bucket=<your-bucket> \
+     --set s3.region=us-south \
+     --set s3.existingSecret=vyanadb-cos
+   ```
+
+   The endpoint is the **regional host only** (`https://s3.<region>.cloud-object-storage.appdomain.cloud`). Do not put the bucket name in the host name: VyanaDB addresses objects as `<endpoint>/<bucket>/<key>`. Only IBM COS has been tested.
+
+   **Google Cloud Storage** works through its S3-interoperable API: create an HMAC key for a service account, set the endpoint to `https://storage.googleapis.com`, and use the HMAC access ID and secret as the access and secret keys. VyanaDB detects the GCS endpoint automatically and signs with region `auto` unless you set a region other than the `us-south` default.
+
+3. Confirm the S3 connection check passed:
+
+   ```bash
+   kubectl logs vyanadb-0 | grep "Checking S3"
+   ```
+
+For quick tests you can pass `--set s3.accessKey=… --set s3.secretKey=…` instead of `s3.existingSecret`, and the chart creates the Secret. The keys are then stored in the Helm release, so avoid this outside testing. The install fails fast if `s3.endpoint`, `s3.bucket` or the keys are missing.
+
+Notes:
+
+- The entrypoint writes the S3 settings, including the keys, into `vyanadb.config` on the volume (file mode `600`). They are not passed as command-line arguments.
+- Do not switch an existing release between `local` and `s3` on the same volume. Use a new volume for the other mode.
+- `BACKUP` and `RESTORE` are unavailable in S3 mode.
+
+### Web UI and MCP
+
+```bash
+helm upgrade --install vyanadb deploy/helm/vyanadb --reuse-values \
+  --set config.webUi.enabled=true \
+  --set config.mcp.enabled=true
+```
+
+| Service | Port | Default type |
+|---|---|---|
+| `<release>` | 8926 (SQL) | `ClusterIP` |
+| `<release>-webui` (only when enabled) | 8081 | `NodePort` |
+| `<release>-mcp` (only when enabled) | 8080 | `ClusterIP` |
+
+Each Service has its own `type` and `nodePort` setting (`service.*`, `config.webUi.service.*`, `config.mcp.service.*`). The web UI uses HTTP Basic authentication; without TLS it is plain HTTP, so enable `config.tls` (below) or put TLS in front of it before exposing it outside the cluster.
+
+To serve the SQL port, web UI and MCP over TLS 1.2 / 1.3, store the certificate in a `kubernetes.io/tls` Secret and reference it:
+
+```bash
+kubectl create secret tls vyanadb-tls --cert=server.pem --key=server.key
+helm upgrade --install vyanadb deploy/helm/vyanadb --reuse-values \
+  --set config.tls.enabled=true \
+  --set config.tls.existingSecret=vyanadb-tls \
+  --set config.tls.minVersion=1.3
+```
+
+The chart refuses to render when `config.tls.enabled=true` and no `existingSecret` is set. The readiness and liveness probes are plain TCP connects, so they keep working with TLS.
+
+```bash
+# minikube
+minikube service vyanadb-webui
+
+# any cluster
+kubectl port-forward svc/vyanadb-webui 8081:8081
+kubectl port-forward svc/vyanadb 8926:8926
+```
+
+The MCP server only accepts requests whose `Host` header is `localhost`, `127.0.0.1` or `::1`. Reach it through a port-forward and connect to `http://localhost:8080/vyana_mcp` (`https://` when TLS is enabled). Calls through the Service name, a NodePort or a LoadBalancer are rejected with `403`.
+
+### Main values
+
+| Value | Default | Description |
+|---|---|---|
+| `image.repository` / `image.tag` | `icr.io/cpopen/vyanadb` / chart `appVersion` | Image to run |
+| `config.storage` | `local` | `local` or `s3` |
+| `config.database` | `vyanadb` | Default database name |
+| `config.segmentSize` | `dev` | `dev`, `medium` or `large` |
+| `config.webUi.enabled` / `config.mcp.enabled` | `false` | Enable the web UI / MCP server and their Services |
+| `config.tls.enabled` | `false` | TLS 1.2 / 1.3 on the SQL port, web UI and MCP |
+| `config.tls.existingSecret` | — | `kubernetes.io/tls` Secret with the certificate and key (required when TLS is enabled; key names via `config.tls.certKey` / `config.tls.keyKey`) |
+| `config.tls.minVersion` | `1.2` | `1.2` or `1.3` |
+| `s3.endpoint`, `s3.bucket`, `s3.region` | — / — / `us-south` | Object storage location (S3 mode) |
+| `s3.existingSecret` | — | Secret holding the keys (`access-key`, `secret-key` by default; rename with `s3.accessKeyKey`, `s3.secretKeyKey`) |
+| `persistence.enabled` / `persistence.size` | `true` / `5Gi` | Persistent volume for the data directory |
+
+See `values.yaml` in the chart for every option.
+
+### Uninstall
+
+```bash
+helm uninstall vyanadb
+kubectl delete pvc data-vyanadb-0   # also deletes the local data, WAL and logs
+```
+
+Data in an S3 bucket is not deleted.
 

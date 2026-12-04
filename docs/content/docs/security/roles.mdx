@@ -70,6 +70,8 @@ GRANT SELECT (id, name, created_at) ON TABLE employees TO analyst;
 
 -- Attach a row-level security policy
 GRANT ROW POLICY ON orders TO analyst WHERE status != 'deleted';
+-- CURRENT_USER in a policy resolves to the caller's name
+-- GRANT ROW POLICY ON orders TO customer_role WHERE user_id = CURRENT_USER;
 
 -- Assign the role to a user
 GRANT analyst TO alice;
@@ -98,6 +100,12 @@ GRANT senior_analyst   TO bob;
 
 When privilege checks run, VyanaDB walks the full inheritance chain.
 
+Circular membership is rejected. A role cannot be granted to itself, and `GRANT a TO b` fails if `a` already inherits `b` directly or transitively:
+
+```text
+role "a" cannot be granted to "b": circular role membership
+```
+
 ---
 
 ## Privilege Types
@@ -109,7 +117,7 @@ When privilege checks run, VyanaDB walks the full inheritance chain.
 | `UPDATE` | Table | Modify existing rows |
 | `DELETE` | Table | Remove rows |
 | `ALL` | Table | Grants `SELECT`, `INSERT`, `UPDATE`, and `DELETE` |
-| Row Policy | Table | Appends a `WHERE` predicate to filter visible rows per role |
+| Row Policy | Table | Appends a `WHERE` predicate to filter visible rows per role. Applies to `SELECT`, `UPDATE` and `DELETE` |
 
 ---
 

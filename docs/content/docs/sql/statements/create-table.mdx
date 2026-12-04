@@ -58,7 +58,7 @@ FOREIGN KEY (column_name [, ...]) REFERENCES parent_table(parent_column [, ...])
 | `UNIQUE` | Enforces distinct values across all rows |
 | `NOT NULL` | Disallows `NULL` values |
 | `DEFAULT` | Specifies fallback value when column is omitted in `INSERT` |
-| `CHECK` | Boolean expression validated on every `INSERT` and `UPDATE` |
+| `CHECK` | Boolean expression validated on every `INSERT` and `UPDATE`. Both column-level and table-level `CHECK` constraints (`[CONSTRAINT name] CHECK (expr)`) are enforced, including checks that reference several columns |
 | `FOREIGN KEY` | Enforces referential parent existence |
 
 ---
@@ -72,7 +72,7 @@ CREATE TABLE users (
     id         SERIAL PRIMARY KEY,
     username   VARCHAR(50) NOT NULL UNIQUE,
     email      VARCHAR(255) NOT NULL,
-    created_at TIMESTAMP DEFAULT 1718000000
+    created_at TIMESTAMP DEFAULT NOW()
 );
 ```
 
@@ -113,3 +113,22 @@ CREATE TABLE analytics.user_events (
     received_at TIMESTAMP
 );
 ```
+
+---
+
+## Tables Without a Primary Key
+
+Every table needs a primary key. If no column is declared `PRIMARY KEY`:
+
+1. An existing column named `id` is promoted to the primary key.
+2. If there is no `id` column, VyanaDB adds a hidden auto-incrementing `id SERIAL PRIMARY KEY` as the **first** column.
+
+The hidden column appears in `SELECT *` and `DESCRIBE`. When inserting without a column list, name the target columns so the hidden `id` is generated for you:
+
+```sql
+CREATE TABLE notes (body TEXT);
+INSERT INTO notes (body) VALUES ('hello');   -- id is generated
+SELECT * FROM notes;                         -- returns id, body
+```
+
+Declare your own `PRIMARY KEY` to avoid the extra column.

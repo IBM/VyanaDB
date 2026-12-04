@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import DocsLayout from './components/DocsLayout';
@@ -9,43 +9,41 @@ import DocPage from './pages/DocPage';
 
 function AnimatedRoutes() {
   const location = useLocation();
-  // Key only the non-docs animated wrappers, not <Routes> itself.
-  // Keying <Routes> caused the entire route tree (including DocsLayout's
-  // Outlet) to unmount/remount on every navigation, so /docs children had
-  // no matched route on first client-side entry and appeared blank until a
-  // hard refresh re-ran the full match from scratch.
+  // Do NOT wrap these in <AnimatePresence mode="wait">. The docs branch is a
+  // bare <Routes> with no exit animation, so AnimatePresence kept the stale
+  // docs element (frozen at the old location) on screen when navigating to
+  // home: the URL changed but the page never did.
+  // Likewise, don't key <Routes> itself — that remounts the whole route tree
+  // (including DocsLayout's Outlet) on every navigation.
   const isHome = location.pathname === '/' || !location.pathname.startsWith('/docs');
-  return (
-    <AnimatePresence mode="wait">
-      {isHome ? (
-        <motion.div
-          key="home"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.3 }}
-        >
-          <Routes location={location}>
-            <Route path="/" element={<><HomePage /><Footer /></>} />
-            <Route path="*" element={<><HomePage /><Footer /></>} />
-          </Routes>
-        </motion.div>
-      ) : (
-        <Routes location={location}>
-          <Route path="/docs" element={<DocsLayout />}>
-            <Route index element={<DocPage />} />
-            <Route path="*" element={<DocPage />} />
-          </Route>
-          <Route path="*" element={<><HomePage /><Footer /></>} />
-        </Routes>
-      )}
-    </AnimatePresence>
+  return isHome ? (
+    <motion.div
+      key="home"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.3 }}
+    >
+      <Routes location={location}>
+        <Route path="/" element={<><HomePage /><Footer /></>} />
+        <Route path="*" element={<><HomePage /><Footer /></>} />
+      </Routes>
+    </motion.div>
+  ) : (
+    <Routes location={location}>
+      <Route path="/docs" element={<DocsLayout />}>
+        <Route index element={<DocPage />} />
+        <Route path="*" element={<DocPage />} />
+      </Route>
+      <Route path="*" element={<><HomePage /><Footer /></>} />
+    </Routes>
   );
 }
 
+const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
+
 export default function App() {
   return (
-    <BrowserRouter basename="/VyanaDB">
+    <BrowserRouter basename={basename === '/' ? undefined : basename}>
       <ScrollToTop />
       <Navbar />
       <AnimatedRoutes />

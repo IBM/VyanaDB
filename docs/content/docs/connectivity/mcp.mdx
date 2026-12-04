@@ -30,6 +30,12 @@ When started, the MCP endpoint is available at:
 http://127.0.0.1:8080/vyana_mcp
 ```
 
+With `tls = true` the MCP endpoint is served over HTTPS (`https://127.0.0.1:8080/vyana_mcp`) using TLS 1.2 / 1.3; see [Network & Transport Security](/docs/security/tls).
+
+> **Authentication:** Every MCP request must carry HTTP Basic credentials (`Authorization: Basic <base64 user:password>`) of a VyanaDB user. Requests without valid credentials get `401` with a `WWW-Authenticate` header. `execute_sql` runs as the authenticated user, so that user's privileges and row policies apply.
+
+> **Host header restriction:** The MCP server only accepts requests whose `Host` header is `localhost`, `127.0.0.1` or `::1`. Requests made through a container or Kubernetes Service name, a NodePort or a LoadBalancer are rejected with `403`. In Kubernetes, use `kubectl port-forward svc/<release>-mcp 8080:8080` and connect to `http://localhost:8080/vyana_mcp`. See [Installation](/docs/installation#web-ui-and-mcp).
+
 ---
 
 ## Available MCP Tools
@@ -65,7 +71,7 @@ Executes any SQL query or DDL/DML statement against the database and returns str
   "rows_affected": 2,
   "rows": [
     { "id": "1", "name": "Alice", "email": "alice@example.com" },
-    { "id": "2", "name": "Bob", "email": "bob@example.com" }
+    { "id": "2", "name": "Bob", "email": null }
   ]
 }
 ```
@@ -119,7 +125,7 @@ Returns runtime storage metrics, active data directory, and engine version.
 ```json
 {
   "data_dir": "/var/lib/vyanadb/data",
-  "version": "0.1.0"
+  "version": "{{version_number}}"
 }
 ```
 
@@ -139,6 +145,14 @@ Use `execute_sql` to query these views directly.
 
 ## Client Integration Guides
 
+Every client must send a Basic `Authorization` header. Use the builder below to turn your user name and password into the header and a ready-to-paste config for each client, or to decode an existing header. It runs in your browser and sends nothing anywhere.
+
+```auth-builder
+Interactive Basic-auth header builder (encode user:password to base64, or decode a header). Available on the web version of this page.
+```
+
+In the examples below, replace `<base64 user:password>` with `base64(user:password)` for a dedicated user created via the local CLI (use the builder above). User `vyana` is restricted to local CLI and is rejected by the MCP server.
+
 ### IBM BOB
 
 Add the following to your `bob.json`:
@@ -147,7 +161,8 @@ Add the following to your `bob.json`:
 {
   "mcpServers": {
     "vyanadb": {
-      "serverUrl": "http://127.0.0.1:8080/vyana_mcp"
+      "serverUrl": "http://127.0.0.1:8080/vyana_mcp",
+      "headers": { "Authorization": "Basic <base64 user:password>" }
     }
   }
 }
@@ -160,7 +175,8 @@ Add the following to your `bob.json`:
 Add VyanaDB as an MCP server to [Claude Code](https://claude.ai/code):
 
 ```bash
-claude mcp add vyanadb --transport sse http://127.0.0.1:8080/vyana_mcp
+claude mcp add vyanadb --transport sse http://127.0.0.1:8080/vyana_mcp \
+  --header "Authorization: Basic <base64 user:password>"
 ```
 
 Inspect active MCP servers:
@@ -186,7 +202,9 @@ Edit your `claude_desktop_config.json`:
       "args": [
         "-y",
         "mcp-remote",
-        "http://127.0.0.1:8080/vyana_mcp"
+        "http://127.0.0.1:8080/vyana_mcp",
+        "--header",
+        "Authorization: Basic <base64 user:password>"
       ]
     }
   }
@@ -211,7 +229,8 @@ Or define it in `~/.cursor/mcp.json`:
 {
   "mcpServers": {
     "vyanadb": {
-      "url": "http://127.0.0.1:8080/vyana_mcp"
+      "url": "http://127.0.0.1:8080/vyana_mcp",
+      "headers": { "Authorization": "Basic <base64 user:password>" }
     }
   }
 }
@@ -226,8 +245,9 @@ Verify your MCP server from the command line.
 > **Important:** VyanaDB's MCP server uses the [Streamable HTTP transport](https://modelcontextprotocol.io/specification/2025-03-26/basic/transports#streamable-http). Every request **must** include `Accept: application/json, text/event-stream` — without it the server returns `406 Not Acceptable`.
 
 ```bash
-# 1. Initialize session
+# 1. Initialize session (created user with password)
 curl -X POST http://127.0.0.1:8080/vyana_mcp \
+  -H "Authorization: Basic <base64 user:password>" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -d '{
@@ -243,6 +263,7 @@ curl -X POST http://127.0.0.1:8080/vyana_mcp \
 
 # 2. Call list_tables
 curl -X POST http://127.0.0.1:8080/vyana_mcp \
+  -H "Authorization: Basic <base64 user:password>" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -d '{

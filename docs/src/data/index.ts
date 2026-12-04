@@ -4,6 +4,7 @@ export type { DocPage, NavGroup } from './meta';
 export { navGroups } from './meta';
 import { pageMeta } from './meta';
 import type { DocPage } from './meta';
+import { CURRENT_VERSION, CURRENT_VERSION_NUMBER } from './version';
 
 // Vite glob — import every .mdx file under content/docs as a raw string.
 // The key is the path relative to the project root.
@@ -37,7 +38,10 @@ export const pages: DocPage[] = pageMeta.map(({ slug, title, description }) => {
     : `/content/docs/${slug}.mdx`;
 
   const raw = rawFiles[filePath] ?? '';
-  const content = stripFrontmatter(raw);
+  // In any .mdx file: {{version}} → "v1.0.0", {{version_number}} → "1.0.0".
+  const content = stripFrontmatter(raw)
+    .replace(/\{\{version\}\}/g, CURRENT_VERSION)
+    .replace(/\{\{version_number\}\}/g, CURRENT_VERSION_NUMBER);
 
   return { slug, title, description, content };
 });

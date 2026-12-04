@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence, useInView, useScroll, useTransform } from 'framer-motion';
 import { useRef, useState, useEffect, type ReactNode } from 'react';
+import { CURRENT_VERSION, CURRENT_VERSION_NUMBER } from '../data/version';
+import Contributors from '../components/Contributors';
+import VsPostgres from '../components/VsPostgres';
 
 const layers = [
   {
@@ -156,6 +159,9 @@ function Typewriter({ text, startDelay = 0, speed = 38 }: { text: string; startD
 
 type QsLineType = { type: string; text: string };
 
+const REL_URL = 'https://github.com/IBM/VyanaDB/releases/download';
+const VER = CURRENT_VERSION_NUMBER;
+
 const INSTALL_STEPS: Record<string, {
   shell: string;
   desc: string;
@@ -165,73 +171,98 @@ const INSTALL_STEPS: Record<string, {
 }> = {
   mac: {
     shell: 'bash',
-    desc: 'Clone the repository and build from source using Cargo. Requires Rust 1.75+ (2021 edition).',
+    desc: 'Download the release archive for Apple Silicon and extract it. No build tools or Rust toolchain required.',
+    downloadLabel: 'Download Binary (GitHub Releases)',
+    downloadHref: 'https://github.com/IBM/VyanaDB/releases/latest',
     lines: [
-      { type: 'comment', text: '# Clone and build from source' },
-      { type: 'cmd',     text: 'git clone https://github.com/ibm/vyanadb.git' },
-      { type: 'cmd',     text: 'cd vyanadb' },
+      { type: 'comment', text: '# Download and extract (macOS, Apple Silicon)' },
+      { type: 'cmd',     text: `curl -LO ${REL_URL}/v${VER}/vyanadb-${VER}-macos-arm64.tar.gz` },
+      { type: 'cmd',     text: `tar -xzf vyanadb-${VER}-macos-arm64.tar.gz` },
+      { type: 'cmd',     text: `cd vyanadb-${VER}-macos-arm64` },
       { type: 'blank',   text: '' },
-      { type: 'cmd',     text: 'VYANADB_SKIP_WASM_BUILD=1 cargo build --release' },
+      { type: 'comment', text: '# Make it executable (clear the quarantine flag only if downloaded via a browser)' },
+      { type: 'cmd',     text: 'chmod +x vyanadb' },
+      { type: 'cmd',     text: 'xattr -d com.apple.quarantine vyanadb 2>/dev/null' },
     ],
   },
   linux: {
     shell: 'bash',
-    desc: 'Clone the repository and build from source using Cargo, or download a pre-built binary from GitHub Releases.',
+    desc: 'Download the release archive for your architecture and extract it. No build tools or Rust toolchain required.',
+    downloadLabel: 'Download Binary (GitHub Releases)',
+    downloadHref: 'https://github.com/IBM/VyanaDB/releases/latest',
     lines: [
-      { type: 'comment', text: '# Clone and build from source' },
-      { type: 'cmd',     text: 'git clone https://github.com/ibm/vyanadb.git' },
-      { type: 'cmd',     text: 'cd vyanadb && cargo build --release' },
+      { type: 'comment', text: '# Download and extract (Linux, x86_64)' },
+      { type: 'cmd',     text: `curl -LO ${REL_URL}/v${VER}/vyanadb-${VER}-linux-x86_64.tar.gz` },
+      { type: 'cmd',     text: `tar -xzf vyanadb-${VER}-linux-x86_64.tar.gz` },
+      { type: 'cmd',     text: `cd vyanadb-${VER}-linux-x86_64` },
       { type: 'blank',   text: '' },
-      { type: 'comment', text: '# Or download a pre-built binary' },
-      { type: 'cmd',     text: 'curl -LO https://github.com/ibm/vyanadb/releases/latest/download/vyanadb-linux-amd64' },
+      { type: 'comment', text: '# Make it executable' },
+      { type: 'cmd',     text: 'chmod +x vyanadb' },
     ],
   },
   windows: {
     shell: 'powershell',
-    desc: 'Build from source using Cargo on Windows, or download a pre-built binary from GitHub Releases.',
+    desc: 'Download the release zip and extract it, or run the setup .exe installer. No build tools or Rust toolchain required.',
     downloadLabel: 'Download Binary (GitHub Releases)',
-    downloadHref: 'https://github.com/ibm/vyanadb/releases/latest',
+    downloadHref: 'https://github.com/IBM/VyanaDB/releases/latest',
     lines: [
-      { type: 'comment', text: '# Build from source' },
-      { type: 'ps',      text: 'git clone https://github.com/ibm/vyanadb.git' },
-      { type: 'ps',      text: 'cd vyanadb' },
+      { type: 'comment', text: '# Download and extract (Windows, x86_64)' },
+      { type: 'ps',      text: `Invoke-WebRequest ${REL_URL}/v${VER}/vyanadb-${VER}-windows-x86_64.zip -OutFile vyanadb.zip` },
+      { type: 'ps',      text: 'Expand-Archive vyanadb.zip -DestinationPath .' },
+      { type: 'ps',      text: `cd vyanadb-${VER}-windows-x86_64` },
       { type: 'blank',   text: '' },
-      { type: 'ps',      text: 'cargo build --release' },
+      { type: 'comment', text: '# Or run vyanadb-' + VER + '-windows-x86_64-setup.exe' },
     ],
   },
 };
 
+const START_STEP = {
+  num: '02',
+  label: 'Start',
+  title: 'Start the REPL',
+  desc: 'Launch VyanaDB pointing at a data directory. A new database has one built-in local account: vyana, passwordless and CLI-only.',
+};
+
+const START_LINES: Record<string, QsLineType[]> = {
+  mac: [
+    { type: 'comment', text: '# Start interactive REPL' },
+    { type: 'cmd',     text: './vyanadb --data-dir ./mydb' },
+    { type: 'blank',   text: '' },
+    { type: 'out',     text: 'User: vyana' },
+    { type: 'success', text: '✓ Logged in — vyana> prompt ready' },
+  ],
+  linux: [
+    { type: 'comment', text: '# Start interactive REPL' },
+    { type: 'cmd',     text: './vyanadb --data-dir ./mydb' },
+    { type: 'blank',   text: '' },
+    { type: 'out',     text: 'User: vyana' },
+    { type: 'success', text: '✓ Logged in — vyana> prompt ready' },
+  ],
+  windows: [
+    { type: 'comment', text: '# Start interactive REPL' },
+    { type: 'ps',      text: '.\\vyanadb.exe --data-dir .\\mydb' },
+    { type: 'blank',   text: '' },
+    { type: 'out',     text: 'User: vyana' },
+    { type: 'success', text: '✓ Logged in — vyana> prompt ready' },
+  ],
+};
+
 const QS_STEPS_BASE = [
-  {
-    num: '02',
-    label: 'Start',
-    title: 'Start the REPL',
-    desc: 'Launch VyanaDB pointing at a data directory. The engine initialises the WAL and buffer pool in under a second.',
-    lines: [
-      { type: 'comment', text: '# Start interactive REPL' },
-      { type: 'cmd',     text: 'vyanadb --data-dir ./mydb' },
-      { type: 'blank',   text: '' },
-      { type: 'out',     text: '  VyanaDB v0.1.0 starting...' },
-      { type: 'out',     text: '  WAL engine ready' },
-      { type: 'out',     text: '  Listening on :8926' },
-      { type: 'success', text: '✓ Ready' },
-    ],
-  },
   {
     num: '03',
     label: 'Query',
     title: 'Run your first query',
-    desc: 'Use the vysql prompt to run standard SQL. Results stream back as formatted rows.',
+    desc: 'Use the vyana prompt to run standard SQL. Results stream back as formatted rows.',
     lines: [
       { type: 'prompt',  text: 'CREATE TABLE users (id INT PRIMARY KEY, name VARCHAR(100));' },
-      { type: 'out',     text: 'CREATE TABLE' },
+      { type: 'out',     text: 'Query executed successfully. (0 rows affected)' },
       { type: 'blank',   text: '' },
       { type: 'prompt',  text: "INSERT INTO users VALUES (1, 'Alice');" },
-      { type: 'out',     text: 'INSERT 1' },
+      { type: 'out',     text: 'Query executed successfully. (1 rows affected)' },
       { type: 'blank',   text: '' },
       { type: 'prompt',  text: 'SELECT * FROM users;' },
-      { type: 'table',   text: ' id │ name \n────┼───────\n  1 │ Alice ' },
-      { type: 'success', text: '✓ 1 row(s)' },
+      { type: 'table',   text: '+----+-------+\n| id | name  |\n+----+-------+\n| 1  | Alice |\n+----+-------+' },
+      { type: 'success', text: '✓ 1 row in set.' },
     ],
   },
 ];
@@ -600,7 +631,7 @@ function QsLine({ line, show }: { line: QsLineType; show: boolean }) {
       animate={show ? { opacity: 1, x: 0 } : { opacity: 0, x: -8 }}
       transition={{ duration: 0.28 }}
     >
-      {line.type === 'prompt' && <span style={{ color: '#3ECF8E', userSelect: 'none', flexShrink: 0 }}>vysql&gt;</span>}
+      {line.type === 'prompt' && <span style={{ color: '#3ECF8E', userSelect: 'none', flexShrink: 0 }}>vyana&gt;</span>}
       {line.type === 'cmd'    && <span style={{ color: '#3ECF8E', userSelect: 'none', flexShrink: 0 }}>$</span>}
       {line.type === 'ps'     && <span style={{ color: '#7eb3ff', userSelect: 'none', flexShrink: 0 }}>PS&gt;</span>}
       <span style={{ color: colors[line.type] ?? '#e2e2e2' }}>{line.text}</span>
@@ -625,7 +656,8 @@ function QuickStartSection() {
     desc: INSTALL_STEPS[os].desc,
     lines: INSTALL_STEPS[os].lines,
   };
-  const allSteps = [installStep, ...QS_STEPS_BASE];
+  const startStep = { ...START_STEP, lines: START_LINES[os] };
+  const allSteps = [installStep, startStep, ...QS_STEPS_BASE];
 
   // Animate lines in one by one whenever active step, os, or inView changes
   useEffect(() => {
@@ -641,7 +673,7 @@ function QuickStartSection() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, os, inView]);
 
-  const currentShell = active === 0 ? INSTALL_STEPS[os].shell : (active === 2 ? 'vsql' : 'bash');
+  const currentShell = active <= 1 ? INSTALL_STEPS[os].shell : 'sql';
   const downloadInfo = active === 0 ? INSTALL_STEPS[os].downloadLabel : undefined;
   const downloadHref = active === 0 ? INSTALL_STEPS[os].downloadHref : undefined;
 
@@ -867,10 +899,42 @@ export default function HomePage() {
         className="announce-bar text-center py-2.5 px-4 text-[13px] text-slate mt-16"
       >
         <span className="inline-flex items-center gap-1.5 border border-pulse/40 rounded-full px-2.5 py-0.5 mr-2.5 text-[11px] font-bold text-pulse-bright bg-pulse/12 font-mono">
-          v0.1.0
+          {CURRENT_VERSION}
         </span>
         VyanaDB is actively being built — Vector Search, MCP &amp; S3/COS storage shipping now.{' '}
         <Link to="/docs/operations/roadmap" className="text-pulse font-semibold hover:text-pulse-bright transition-colors">See Roadmap →</Link>
+      </motion.div>
+
+      {/* ── Developer scope notice ── */}
+      <motion.div
+        initial={{ opacity: 0, y: -8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, delay: 0.85, ease: 'easeOut' }}
+        className="text-center py-2 px-4"
+      >
+        <div
+          className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[12px]"
+          style={{
+            background: 'rgba(217,119,6,0.08)',
+            border: '1px solid rgba(217,119,6,0.25)',
+            color: '#D97706',
+          }}
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+            <polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" />
+          </svg>
+          <span>
+            <strong style={{ fontWeight: 600 }}>Developer environment only</strong>
+            {' '}— designed for local prototyping, AI apps &amp; integration testing.{' '}
+            Production support is on the{' '}
+            <Link
+              to="/docs/operations/roadmap"
+              style={{ color: '#D97706', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: '3px' }}
+            >
+              roadmap
+            </Link>.
+          </span>
+        </div>
       </motion.div>
 
       {/* ── Hero ── */}
@@ -1088,10 +1152,14 @@ export default function HomePage() {
       {/* ── Query Journey ── */}
       <QueryJourneySection />
 
-
+      {/* ── VyanaDB vs PostgreSQL ── */}
+      <VsPostgres />
 
       {/* ── Terminal ── */}
       <QuickStartSection />
+
+      {/* ── Contributors ── */}
+      <Contributors />
 
       {/* ── CTA ── */}
       <section className="px-6 py-24 text-center relative overflow-hidden">

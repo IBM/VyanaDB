@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useParams, Navigate, Link } from 'react-router-dom';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
 import { motion } from 'framer-motion';
@@ -8,6 +8,7 @@ import { getPage, navGroups } from '../data';
 import type { DocPage } from '../data';
 import Roadmap from '../components/Roadmap';
 import Mermaid from '../components/Mermaid';
+import AuthHeaderBuilder from '../components/AuthHeaderBuilder';
 
 // Flatten all pages for prev/next navigation
 const flatPages = navGroups.flatMap((g) => g.items);
@@ -181,6 +182,107 @@ function CopyMarkdownButton({ page }: { page: DocPage }) {
   );
 }
 
+// Defined at module scope so the component identities stay stable across renders.
+// Inline, they were re-created whenever DocPage re-rendered (e.g. clicking the
+// current sidebar link), which remounted every <pre>/<blockquote>/<td> and left the
+// new nodes without the `reveal-in` class (invisible).
+const mdComponents: Components = {
+  pre: ({ children, ...props }) => {
+    const childArray = Array.isArray(children) ? children : [children];
+    // ```auth-builder renders the interactive Basic-auth encode/decode widget.
+    if (childArray.some((c: any) => c?.props && /language-auth-builder/.test(c.props.className || ''))) {
+      return <AuthHeaderBuilder />;
+    }
+    const codeChild = childArray.find((c: any) => c?.props && /language-mermaid/.test(c.props.className || ''));
+    if (codeChild) {
+      const codeProps = codeChild.props;
+      const getCodeText = (c: any): string => {
+        if (typeof c === 'string') return c;
+        if (Array.isArray(c)) return c.map(getCodeText).join('');
+        if (c?.props?.children) return getCodeText(c.props.children);
+        return '';
+      };
+      const chart = getCodeText(codeProps.children);
+      return <Mermaid chart={chart} />;
+    }
+    return <pre {...props}>{children}</pre>;
+  },
+  blockquote: ({ children }) => (
+    <div className="callout-info">
+      <div className="text-sm text-pulse/90">{children}</div>
+    </div>
+  ),
+  a: ({ href, children }) => {
+    const isExternal = href?.startsWith('http') || href?.startsWith('https') || href?.startsWith('//');
+    const isHash = href?.startsWith('#');
+    if (isExternal || isHash || !href) {
+      return (
+        <a href={href} {...(isExternal ? { target: '_blank', rel: 'noreferrer' } : {})}>
+          {children}
+        </a>
+      );
+    }
+    return (
+      <Link to={href}>
+        {children}
+      </Link>
+    );
+  },
+  img: ({ src, alt, ...props }) => {
+    const base = import.meta.env.BASE_URL ? import.meta.env.BASE_URL.replace(/\/$/, '') : '';
+    const resolvedSrc = (src?.startsWith('/') && !src.startsWith('//') && !src.startsWith(base))
+      ? `${base}${src}`
+      : src;
+    return (
+      <span className="my-8 flex flex-col items-center justify-center">
+        <span className="block max-w-2xl w-full rounded-xl border border-line shadow-2xl bg-surface/60 backdrop-blur-sm p-4 overflow-hidden">
+          <img
+            src={resolvedSrc}
+            alt={alt}
+            className="w-full h-auto block mx-auto rounded-lg"
+            {...props}
+          />
+        </span>
+        {alt && <span className="mt-2 text-xs text-slate-dark text-center font-mono">{alt}</span>}
+      </span>
+    );
+  },
+  // Render feature-table first cells with a coloured icon pill
+  td: ({ children, ...props }) => {
+    const text = typeof children === 'string'
+      ? children
+      : Array.isArray(children)
+        ? children.map(c => (typeof c === 'string' ? c : (c as any)?.props?.children ?? '')).join('')
+        : '';
+
+    const icons: Record<string, ReactElement> = {
+      'Hybrid OLTP/OLAP': <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>,
+      'AI-Native':        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>,
+      'End-to-End Security': <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>,
+      'Cloud-Native':     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M3 15a4 4 0 0 0 4 4h10a4 4 0 0 0 0-8 4.002 4.002 0 0 0-3.5-5.5A5 5 0 0 0 3 11v4z"/></svg>,
+      'Single Binary':    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>,
+      'ACID + WAL':       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>,
+    };
+
+    const icon = icons[text.trim()];
+    if (icon) {
+      return (
+        <td {...props} style={{ border: 'none', paddingLeft: 0 }}>
+          <span style={{
+            display: 'inline-flex', alignItems: 'center', gap: 7,
+            background: 'rgba(62,207,142,0.08)', border: '1px solid rgba(62,207,142,0.2)',
+            borderRadius: 8, padding: '4px 10px 4px 8px',
+            color: '#3ECF8E', fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap',
+          }}>
+            {icon}{text.trim()}
+          </span>
+        </td>
+      );
+    }
+    return <td {...props}>{children}</td>;
+  },
+};
+
 function DocContent({ page }: { page: DocPage }) {
   const proseRef = useRef<HTMLDivElement>(null);
 
@@ -256,98 +358,7 @@ function DocContent({ page }: { page: DocPage }) {
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           rehypePlugins={[rehypeHighlight]}
-          components={{
-            pre: ({ children, ...props }) => {
-              const childArray = Array.isArray(children) ? children : [children];
-              const codeChild = childArray.find((c: any) => c?.props && /language-mermaid/.test(c.props.className || ''));
-              if (codeChild) {
-                const codeProps = codeChild.props;
-                const getCodeText = (c: any): string => {
-                  if (typeof c === 'string') return c;
-                  if (Array.isArray(c)) return c.map(getCodeText).join('');
-                  if (c?.props?.children) return getCodeText(c.props.children);
-                  return '';
-                };
-                const chart = getCodeText(codeProps.children);
-                return <Mermaid chart={chart} />;
-              }
-              return <pre {...props}>{children}</pre>;
-            },
-            blockquote: ({ children }) => (
-              <div className="callout-info">
-                <div className="text-sm text-pulse/90">{children}</div>
-              </div>
-            ),
-            a: ({ href, children }) => {
-              const isExternal = href?.startsWith('http') || href?.startsWith('https') || href?.startsWith('//');
-              const isHash = href?.startsWith('#');
-              if (isExternal || isHash || !href) {
-                return (
-                  <a href={href} {...(isExternal ? { target: '_blank', rel: 'noreferrer' } : {})}>
-                    {children}
-                  </a>
-                );
-              }
-              return (
-                <Link to={href}>
-                  {children}
-                </Link>
-              );
-            },
-            img: ({ src, alt, ...props }) => {
-              const base = import.meta.env.BASE_URL ? import.meta.env.BASE_URL.replace(/\/$/, '') : '';
-              const resolvedSrc = (src?.startsWith('/') && !src.startsWith('//') && !src.startsWith(base))
-                ? `${base}${src}`
-                : src;
-              return (
-                <span className="my-8 flex flex-col items-center justify-center">
-                  <span className="block max-w-2xl w-full rounded-xl border border-line shadow-2xl bg-surface/60 backdrop-blur-sm p-4 overflow-hidden">
-                    <img
-                      src={resolvedSrc}
-                      alt={alt}
-                      className="w-full h-auto block mx-auto rounded-lg"
-                      {...props}
-                    />
-                  </span>
-                  {alt && <span className="mt-2 text-xs text-slate-dark text-center font-mono">{alt}</span>}
-                </span>
-              );
-            },
-            // Render feature-table first cells with a coloured icon pill
-            td: ({ children, ...props }) => {
-              const text = typeof children === 'string'
-                ? children
-                : Array.isArray(children)
-                  ? children.map(c => (typeof c === 'string' ? c : (c as any)?.props?.children ?? '')).join('')
-                  : '';
-
-              const icons: Record<string, ReactElement> = {
-                'Hybrid OLTP/OLAP': <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>,
-                'AI-Native':        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>,
-                'End-to-End Security': <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>,
-                'Cloud-Native':     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M3 15a4 4 0 0 0 4 4h10a4 4 0 0 0 0-8 4.002 4.002 0 0 0-3.5-5.5A5 5 0 0 0 3 11v4z"/></svg>,
-                'Single Binary':    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>,
-                'ACID + WAL':       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>,
-              };
-
-              const icon = icons[text.trim()];
-              if (icon) {
-                return (
-                  <td {...props} style={{ border: 'none', paddingLeft: 0 }}>
-                    <span style={{
-                      display: 'inline-flex', alignItems: 'center', gap: 7,
-                      background: 'rgba(62,207,142,0.08)', border: '1px solid rgba(62,207,142,0.2)',
-                      borderRadius: 8, padding: '4px 10px 4px 8px',
-                      color: '#3ECF8E', fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap',
-                    }}>
-                      {icon}{text.trim()}
-                    </span>
-                  </td>
-                );
-              }
-              return <td {...props}>{children}</td>;
-            },
-          }}
+          components={mdComponents}
         >
           {page.content}
         </ReactMarkdown>

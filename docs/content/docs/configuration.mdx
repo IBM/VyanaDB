@@ -33,6 +33,13 @@ web_ui_port = 8081      # http://<host>:<web_ui_port>/
 mcp      = false        # Start Model Context Protocol HTTP endpoint
 mcp_port = 8080         # http://<host>:<mcp_port>/vyana_mcp
 
+# ── TLS (shared by the TCP port, Web UI and MCP server) ──────────────────────
+tls             = false # true → every listener accepts TLS only (server) / connect with TLS (client)
+tls_cert        =       # PEM certificate chain, leaf first (required when tls = true in server mode)
+tls_key         =       # PEM private key: PKCS#8, PKCS#1 or SEC1 (required when tls = true in server mode)
+tls_min_version = 1.2   # 1.2 (accept TLS 1.2 and 1.3) | 1.3 (TLS 1.3 only)
+tls_ca          =       # Client mode only: PEM CA bundle used to verify the server certificate
+
 # ── Storage Engine ───────────────────────────────────────────────────────────
 storage          = local    # local | s3
 segment_size     = large    # dev (32 MB) | medium (128 MB) | large (512 MB)
@@ -40,11 +47,12 @@ buffer_pool_size = 50000    # Pages (8 KB each) in memory buffer pool (~390 MB)
 cache_size       = 100000   # Decoded segment headers in cache
 
 # ── S3 / IBM COS Remote Storage (active when storage = s3) ───────────────────
-aws_s3_endpoint   =  <cos_endpoint>        # e.g. https://s3.us-south.cloud-object-storage.appdomain.cloud
-aws_s3_access_key =  <aws_access_key>      # HMAC Access Key ID
-aws_s3_secret_key =  <aws_secret_key>      # HMAC Secret Access Key
-aws_s3_bucket     =  <bucket>              # COS / S3 bucket name
-aws_s3_region     =  us-south              # COS location constraint / AWS region
+s3_endpoint   =  <endpoint>            # e.g. https://s3.us-south.cloud-object-storage.appdomain.cloud
+                                       #  or https://storage.googleapis.com for Google Cloud Storage
+s3_access_key =  <access_key>          # HMAC Access Key ID
+s3_secret_key =  <secret_key>          # HMAC Secret Access Key
+s3_bucket     =  <bucket>              # COS / S3 / GCS bucket name
+s3_region     =  us-south              # COS location constraint / AWS region (GCS: leave default, "auto" is used)
 
 # ── Index Build (config-file only) ───────────────────────────────────────────
 index_merge_width  = 32     # Max open run files during k-way merge (>= 2)
@@ -87,6 +95,12 @@ index_merge_width = 32
 load_workers      = 0
 wal_fsync_ms      = 200
 ```
+
+---
+
+## Section Headers
+
+`[server]` and `[storage]` are plain grouping headers: the keys under them apply exactly like keys in the flat (top) section. Any other `[name]` header, such as `[dev]` or `[prod]`, defines a [mode profile](#mode-profiles) that is applied only when selected with `--mode`.
 
 ---
 

@@ -11,8 +11,8 @@
       (function () {
         var l = window.location;
         // The number of path segments to keep as the "root" equals the repo
-        // depth on GitHub Pages: /VyanaDB  → 2 segments.
-        var segmentsToKeep = 2;
+        // depth on GitHub Pages: /VyanaDB on https://ibm.github.io/VyanaDB/ → 1 segment.
+        var segmentsToKeep = 1;
         var pathSegments = l.pathname.split('/').slice(0, segmentsToKeep + 1).join('/');
         sessionStorage.setItem(
           'spa_redirect',
