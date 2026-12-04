@@ -68,6 +68,7 @@ VyanaDB enforces relational constraints during execution:
 1. **PRIMARY KEY & UNIQUE**:
    - Before writing to slotted pages, the engine validates that the primary key does not already exist.
    - Intra-batch duplicates are detected in-flight.
+   - Duplicate-key errors show the offending values in readable form, e.g. `duplicate key value violates unique constraint "idx_users_email" on table users: key (a@example.com) already exists`.
 2. **NOT NULL Validation**:
    - Rejects rows with missing or `NULL` values for columns declared `NOT NULL`.
 3. **CHECK Constraints**:

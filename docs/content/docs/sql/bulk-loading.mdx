@@ -33,6 +33,8 @@ LOAD DATA INFILE 'data/logs.tsv' INTO TABLE logs
     FIELDS TERMINATED BY '\t';
 ```
 
+In `FIELDS TERMINATED BY`, the escape spellings `'\t'` (TAB), `'\n'`, `'\r'` and `'\\'` (backslash) are recognised. Any other value uses its first character as the delimiter.
+
 ### 2. JSON
 
 Imports JSON files containing an array of objects:
@@ -48,6 +50,29 @@ Imports newline-delimited JSON objects (one JSON record per line):
 ```sql
 LOAD DATA INFILE 'data/events.jsonl' INTO TABLE events;
 ```
+
+---
+
+## Load Report
+
+A successful load returns a summary and sets `rows_affected` to the number of rows loaded:
+
+```text
+Number of rows read         = 1000
+Number of rows skipped      = 2
+Number of rows loaded       = 998
+Number of rows rejected     = 2
+Number of rows deleted      = 0
+Number of rows committed    = 998
+Number of warnings          = 2
+First error: <message for the first rejected row>
+```
+
+The `First error:` line appears only when rows were skipped.
+
+### Non-ASCII data
+
+SQL statement text must be ASCII (see [Data Types](/docs/sql/data-types#sql-text-must-be-ascii)), but `LOAD DATA INFILE` reads UTF-8 files, so non-ASCII text in CSV, JSON and JSONL files is stored and returned correctly. Use `LOAD DATA` to bring in non-ASCII values.
 
 ---
 

@@ -3,12 +3,31 @@ title: Quick Start
 description: Get up and running with VyanaDB interactive REPL, single queries, script execution, TCP server, and client modes.
 ---
 
+## Login & Security Model
+
+Every way of using VyanaDB requires a login identity.
+
+- **Local Embedded / CLP access:** A new database starts with the built-in superuser account **`vyana`**, which is **strictly passwordless and restricted exclusively to local CLI / embedded usage**.
+- **Remote / Network access:** For security, user `vyana` is **rejected on all network/remote interfaces** (TCP daemon, remote CLI `--host`, JDBC, Web UI, MCP, and REST API). Remote connections strictly require creating a dedicated user with a password using the local CLI first:
+  ```sql
+  CREATE USER admin WITH PASSWORD 'YourSecret123!' SUPERUSER;
+  ```
+- **Passwordless enforcement:** `vyana` is permanently passwordless (`ALTER USER vyana WITH PASSWORD ...` is disallowed).
+
+- **Interactive REPL (local):** prompts for the user. When logging in as `vyana` (passwordless), it enters the shell directly without asking for a password.
+- **`--query` / `--file` (local):** pass `--user vyana` (password is omitted or empty).
+- **Network / Remote clients (JDBC, Web UI, MCP, `--host` CLI):** provide the created user and password.
+- Without credentials, or with wrong credentials, the command prints `login failed: ...`, exits with status 1 and runs nothing.
+
+---
+
 ## 1. Interactive REPL
 
-Start an interactive SQL session by specifying a data directory:
+Start an interactive SQL session by specifying a data directory. When logging in as `vyana`, the password prompt is automatically bypassed:
 
 ```bash
 vyanadb --data-dir ./mydb
+User: vyana
 ```
 
 ```
@@ -18,7 +37,7 @@ vyanadb --data-dir ./mydb
  ╚██╗ ██╔╝  ╚██╔╝  ██╔══██║██║╚██╗██║██╔══██║██║  ██║██╔══██╗
   ╚████╔╝    ██║   ██║  ██║██║ ╚████║██║  ██║██████╔╝██████╔╝
    ╚═══╝     ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝  ╚═╝╚═════╝ ╚═════╝
-                                              v0.1.0
+                                              {{version}}
 
  ┌─────────────────────────────────────────────────────────┐
  │  data-dir        ./mydb                                  │
@@ -45,11 +64,14 @@ vysql> exit
 
 ## 2. Single Query Mode
 
-Execute a single SQL statement directly and exit:
+Execute a single SQL statement directly and exit (local, passwordless `vyana`):
 
 ```bash
-vyanadb --data-dir ./mydb --query "SELECT * FROM users;"
+vyanadb --data-dir ./mydb --user vyana \
+        --query "SELECT * FROM users;"
 ```
+
+The anonymous-telemetry notice is not printed for one-shot `--query` / `--file` runs, so their output is safe to script. It is still shown for the REPL and server sessions.
 
 ---
 
@@ -58,7 +80,7 @@ vyanadb --data-dir ./mydb --query "SELECT * FROM users;"
 Execute a `.sql` script file with multiple statements:
 
 ```bash
-vyanadb --data-dir ./mydb --file ./seed.sql
+VYANADB_USER=vyana vyanadb --data-dir ./mydb --file ./seed.sql
 ```
 
 Script files support:
@@ -85,7 +107,9 @@ vyanadb --data-dir ./mydb --server --host 0.0.0.0 --port 8926
 vyanadb --data-dir ./mydb
 ```
 
-VyanaDB spawns a dedicated worker thread per TCP connection. The engine mutex is held only per-statement during execution.
+VyanaDB spawns a dedicated worker thread per TCP connection. The engine mutex is held only per-statement during execution. Every connection must log in before it can run SQL, and each connection keeps its own user identity.
+
+If the port is already in use, startup fails with `failed to listen on <addr>` and a hint to stop the other process or choose a different port with `--port` or the `port` setting in `vyanadb.config`.
 
 ---
 
@@ -94,11 +118,18 @@ VyanaDB spawns a dedicated worker thread per TCP connection. The engine mutex is
 Connect to a running VyanaDB TCP server without specifying a local `--data-dir`:
 
 ```bash
-# Run a single query against a remote server
-vyanadb --host 127.0.0.1 --port 8926 --query "SHOW TABLES;"
+# First create a user via local CLI:
+vyanadb --data-dir ./mydb --user vyana --query "CREATE USER admin WITH PASSWORD 'mypassword' SUPERUSER;"
+
+# Run a single query against a remote server using the created user
+vyanadb --host 127.0.0.1 --port 8926 --user admin --password mypassword --query "SHOW TABLES;"
 
 # Run a script file against a remote server
-vyanadb --host 127.0.0.1 --port 8926 --file ./seed.sql
+VYANADB_USER=admin VYANADB_PASSWORD=mypassword \
+  vyanadb --host 127.0.0.1 --port 8926 --file ./seed.sql
+
+# Connect to a TLS-enabled server
+vyanadb --host db.example.com --port 8926 --tls --tls-ca ca.pem --user admin --password mypassword --query "SHOW TABLES;"
 ```
 
 Client mode outputs one JSON line per statement:
@@ -115,6 +146,8 @@ VyanaDB uses a clean, line-delimited TCP protocol:
 
 ```
 Server → "VYANADB/1 OK <database>\n"
+Client → "SET USER <name> WITH PASSWORD '<password>';\n"   (mandatory login)
+Server → {"success":true,...}\n
 Client → "<SQL statement ending with ;>\n"
 Server → {"success":bool,"message":"...","rows_affected":N,"rows":[...]}\n
 Client → "QUIT\n"   (graceful close)
@@ -134,3 +167,5 @@ web_ui_port = 8081      # Browser SQL shell at http://localhost:8081
 mcp         = true
 mcp_port    = 8080      # MCP endpoint at http://localhost:8080/vyana_mcp
 ```
+
+With `tls = true` both are served over HTTPS. See [Network & Transport Security](/docs/security/tls).

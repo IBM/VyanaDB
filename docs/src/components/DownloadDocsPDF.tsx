@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { pages } from '../data';
 import { navGroups } from '../data';
+import { CURRENT_VERSION } from '../data/version';
 
 // ── Print stylesheet — injected once into <head>, active only during print ────
 const PRINT_STYLE_ID = 'vyana-print-style';
@@ -241,7 +242,7 @@ function buildPrintRoot(): HTMLDivElement {
     <div class="pr-cover">
       <div class="pr-cover-eyebrow">Complete Reference</div>
       <div class="pr-cover-title">Vyana<span class="pr-cover-accent">DB</span><br/>Documentation</div>
-      <div class="pr-cover-sub">${pages.length} pages · v0.1.0</div>
+      <div class="pr-cover-sub">${pages.length} pages · ${CURRENT_VERSION}</div>
       <div class="pr-cover-meta">Generated ${now} · vyanadb.dev</div>
     </div>`;
 
@@ -587,7 +588,7 @@ export default function DownloadDocsPDF({ externalOpen, onExternalClose }: {
                 style={{ textAlign: 'center' }}
               >
                 <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 2, color: '#3ECF8E', fontFamily: 'monospace', marginBottom: 5 }}>
-                  VyanaDB · v0.1.0
+                  VyanaDB · {CURRENT_VERSION}
                 </div>
                 <h2 style={{ fontSize: 21, fontWeight: 800, color: '#f0f6ff', margin: 0, lineHeight: 1.15 }}>
                   Reference Manual

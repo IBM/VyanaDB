@@ -39,6 +39,10 @@ fn main() -> anyhow::Result<()> {
     
     // Open database engine
     let mut engine = Engine::open_with_config(data_dir, &config)?;
+
+    // Verify credentials and run subsequent statements as that user
+    // (embedded mode only: built-in `vyana` is passwordless, so pass an empty password)
+    engine.login("vyana", "")?;
     
     // Execute DDL
     engine.execute("CREATE TABLE IF NOT EXISTS users (id SERIAL PRIMARY KEY, name TEXT, email TEXT UNIQUE);")?;

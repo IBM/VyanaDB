@@ -13,7 +13,7 @@ Removes a table definition and all its data from the database. Dropping a table 
 ## Syntax
 
 ```sql
-DROP TABLE [IF EXISTS] [schema.]table_name [CASCADE];
+DROP TABLE [IF EXISTS] [schema.]table_name [CASCADE | RESTRICT];
 ```
 
 ---
@@ -24,7 +24,8 @@ DROP TABLE [IF EXISTS] [schema.]table_name [CASCADE];
 |---|---|
 | `IF EXISTS` | Suppresses errors if the target table does not exist |
 | `schema.table_name` | Name of the table to remove |
-| `CASCADE` | Automatically drops dependent foreign keys and referencing constraints |
+| `CASCADE` | Drops the `FOREIGN KEY` constraints in other tables that reference this table, then drops the table. The referencing tables and their data are kept |
+| `RESTRICT` | Refuses to drop the table if another table's `FOREIGN KEY` references it (default behavior) |
 
 ---
 
@@ -38,8 +39,26 @@ DROP TABLE legacy_users;
 DROP TABLE IF EXISTS staging_import;
 
 -- Drop schema-qualified table
-DROP TABLE analytics.raw_logs CASCADE;
+DROP TABLE analytics.raw_logs;
+
+-- Drop a table that other tables reference, removing those foreign keys
+DROP TABLE users CASCADE;
+
+-- Explicit RESTRICT (same as the default)
+DROP TABLE users RESTRICT;
 ```
+
+---
+
+## Referenced Tables
+
+A table that is referenced by a `FOREIGN KEY` in another table cannot be dropped with plain `DROP TABLE` or with `RESTRICT`. The statement fails with an error such as:
+
+```text
+cannot drop table public.users because other objects depend on it: foreign key on column user_id of table public.orders references it
+```
+
+Self-references do not count. Use `CASCADE` to remove the referencing foreign key constraints along with the table. The child tables themselves are not dropped.
 
 ---
 

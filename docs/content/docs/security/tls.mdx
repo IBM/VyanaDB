@@ -1,6 +1,6 @@
 ---
 title: Network & Transport Security
-description: TCP server connectivity, wire protocol transport, network isolation, and TLS encryption options.
+description: TCP server connectivity, wire protocol transport, native TLS 1.2 / 1.3 encryption, network isolation, and login requirements.
 ---
 
 VyanaDB provides a multi-threaded TCP server designed for direct connections from clients, applications, and drivers.
@@ -9,9 +9,75 @@ VyanaDB provides a multi-threaded TCP server designed for direct connections fro
 
 | Connection Channel | Default Port | Transport Protocol |
 |---|---|---|
-| **TCP SQL Server** | `8926` | Line-delimited SQL with JSON streaming responses |
-| **Browser Web UI** | `8081` | HTTP (Axum) with Leptos/WASM assets and REST endpoints |
-| **MCP Server** | `8080` | HTTP Model Context Protocol (`/vyana_mcp`) |
+| **TCP SQL Server** | `8926` | Line-delimited SQL with JSON streaming responses (TLS optional) |
+| **Browser Web UI** | `8081` | HTTP or HTTPS (Axum) with Leptos/WASM assets and REST endpoints |
+| **MCP Server** | `8080` | HTTP or HTTPS Model Context Protocol (`/vyana_mcp`) |
+
+---
+
+## Native TLS (TLS 1.2 / TLS 1.3)
+
+The TCP server, Web UI and MCP server can all be served over TLS (implemented with rustls). One setting covers all three listeners.
+
+- Only **TLS 1.2 and TLS 1.3** are offered. SSL 3.0, TLS 1.0 and TLS 1.1 can never be negotiated.
+- When TLS is on, **plaintext connections are refused**. The server never falls back to plaintext.
+- The server **exits at startup** if the certificate or key is missing or invalid, or if `tls_min_version` is not `1.2` or `1.3`.
+- The TLS handshake times out after 10 seconds.
+
+### Server configuration
+
+| Setting | CLI flag | Default | Description |
+|---|---|---|---|
+| `tls` | `--tls` | `false` | Enable TLS on every listener (server mode) or connect with TLS (client mode) |
+| `tls_cert` | `--tls-cert` | — | PEM certificate chain, leaf certificate first. Required when `tls = true` in server mode. Absolute paths are recommended |
+| `tls_key` | `--tls-key` | — | PEM private key for `tls_cert` (PKCS#8, PKCS#1 or SEC1). Keep it readable by the VyanaDB user only (`chmod 600`) |
+| `tls_min_version` | `--tls-min-version` | `1.2` | `1.2` accepts TLS 1.2 and 1.3; `1.3` accepts TLS 1.3 only |
+| `tls_ca` | `--tls-ca` | — | Client mode only. PEM CA bundle used to verify the server certificate. When empty, the public Mozilla root set is used |
+
+```ini
+# <data-dir>/vyanadb.config
+tls             = true
+tls_cert        = /etc/vyanadb/server.pem   # PEM certificate chain
+tls_key         = /etc/vyanadb/server.key   # PEM private key
+tls_min_version = 1.2                       # 1.2 | 1.3
+```
+
+### Example
+
+```bash
+# Self-signed certificate for testing (use a CA-issued certificate in production).
+# basicConstraints=CA:FALSE is required: a self-signed cert that openssl marks as a
+# CA is rejected by the client (CaUsedAsEndEntity).
+openssl req -x509 -newkey rsa:2048 -nodes -keyout server.key -out server.pem \
+  -days 365 -subj "/CN=localhost" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+  -addext "basicConstraints=critical,CA:FALSE"
+
+# Server (TLS 1.3 only; the default minimum is 1.2)
+vyanadb --data-dir ./mydb --server \
+  --tls --tls-cert server.pem --tls-key server.key --tls-min-version 1.3
+
+# Client: trust the server certificate (omit --tls-ca to use the public root set)
+vyanadb --host localhost --port 8926 --user admin --password mypassword \
+  --tls --tls-ca server.pem --query "SHOW TABLES;"
+```
+
+The server certificate is verified, **including the host name**, so connect using a name listed in the certificate's subject alternative names.
+
+With `tls = true` the Web UI is served at `https://<host>:8081/` and the MCP endpoint at `https://<host>:8080/vyana_mcp`.
+
+### JDBC
+
+```
+jdbc:vyanadb://db.example.com:8926/vyanadb?ssl=true
+jdbc:vyanadb://db.example.com:8926/vyanadb?ssl=true&sslrootcert=/path/to/ca.pem
+```
+
+`ssl` and `sslrootcert` can also be passed as connection properties. Without `sslrootcert` the JVM trust store is used. See [JDBC Driver & DBeaver](/docs/connectivity/jdbc-dbeaver).
+
+### Docker and Kubernetes
+
+In containers, set `VYANADB_TLS`, `VYANADB_TLS_CERT`, `VYANADB_TLS_KEY` and `VYANADB_TLS_MIN_VERSION` (see [Installation](/docs/installation#environment-variables)). With the Helm chart, store the certificate in a `kubernetes.io/tls` Secret and set `config.tls.enabled=true` and `config.tls.existingSecret` (see [Installation](/docs/installation#web-ui-and-mcp)).
 
 ---
 
@@ -24,7 +90,7 @@ VyanaDB provides a multi-threaded TCP server designed for direct connections fro
    ```
 
 2. **Reverse Proxy & SSL Termination**:
-   For deployments exposing the Web UI or MCP server over public networks, terminate TLS using a reverse proxy (e.g., NGINX, Caddy, or Envoy):
+   If you do not enable native TLS (`tls = true`), terminate TLS for the Web UI and MCP server in a reverse proxy (e.g., NGINX, Caddy, or Envoy):
    ```nginx
    server {
        listen 443 ssl;
@@ -53,6 +119,8 @@ VyanaDB provides a multi-threaded TCP server designed for direct connections fro
 
 ## Wire Protocol Security
 
+- **Mandatory Login**: Every TCP connection must send `SET USER <name> WITH PASSWORD '<password>';` before running any SQL. A failed or missing login closes the connection after a short delay, and idle unauthenticated connections time out after 30 seconds. See [TCP Wire Protocol](/docs/connectivity/wire-protocol).
 - **Authentication Handshake**: Password verification is performed using salted hashes stored in the catalog.
-- **Connection Isolation**: Each TCP connection is handled in an isolated worker thread with session-scoped user credentials and schema resolution.
+- **Encryption**: Without TLS, the password and all data travel unencrypted. Enable [native TLS](#native-tls-tls-12--tls-13), or tunnel the port over SSH or a VPN. The server prints a warning at startup when it is bound to a non-loopback address.
+- **Connection Isolation**: Each TCP connection is handled in an isolated worker thread with its own session-scoped user identity and schema resolution. One client's `SET USER` does not change the user of other connections.
 - **Graceful Termination**: Clients can close sessions cleanly using the `QUIT` command.

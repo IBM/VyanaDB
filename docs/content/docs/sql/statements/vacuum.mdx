@@ -45,7 +45,7 @@ Executing `VACUUM`:
 
 ```sql
 -- Vacuum a specific table after a major cleanup
-DELETE FROM telemetry_events WHERE event_time < 1700000000;
+DELETE FROM telemetry_events WHERE event_time < '2023-11-14 22:13:20';
 VACUUM telemetry_events;
 
 -- Vacuum schema-qualified table

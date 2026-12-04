@@ -40,6 +40,8 @@ To create a consistent point-in-time backup:
 When using the S3 storage backend (`--storage s3`), data segments are stored remotely in your COS/S3 bucket. To back up:
 - Enable bucket versioning or lifecycle replication on the target object storage bucket.
 - Take periodic snapshots of the local metadata directory containing `catalog.json` and `vyanadb.config`.
+- The `BACKUP` and `RESTORE` commands are unavailable in S3 mode.
+- The WAL stays on the local volume in S3 mode, so keep that volume persistent.
 
 ---
 

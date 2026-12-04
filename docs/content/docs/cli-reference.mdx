@@ -7,14 +7,16 @@ description: Command-line arguments and flags supported by the vyanadb binary.
 
 ```bash
 # Local Modes (require --data-dir)
-vyanadb --data-dir <dir>                                # Interactive REPL
-vyanadb --data-dir <dir> --query "SQL"                  # Single query
-vyanadb --data-dir <dir> --file script.sql              # Script file execution
-vyanadb --data-dir <dir> --server [--host H] [--port P] # TCP server daemon
+vyanadb --data-dir <dir>                                                # Interactive REPL (prompts for login)
+vyanadb --data-dir <dir> --user U [--password P] --query "SQL"          # Single query
+vyanadb --data-dir <dir> --user U [--password P] --file script.sql      # Script file execution
+vyanadb --data-dir <dir> --server [--host H] [--port P]                 # TCP server daemon
+vyanadb --data-dir <dir> --server --tls --tls-cert C.pem --tls-key K.pem [--tls-min-version 1.2|1.3]
 
 # Client Modes (connect to running server, no --data-dir required)
-vyanadb --host 127.0.0.1 --port 8926 --query "SQL"      # Client query
-vyanadb --host 127.0.0.1 --port 8926 --file script.sql  # Client script execution
+vyanadb --host 127.0.0.1 --port 8926 --user U --password P --query "SQL"      # Client query
+vyanadb --host 127.0.0.1 --port 8926 --user U --password P --file script.sql  # Client script execution
+vyanadb --host H --port P --tls [--tls-ca CA.pem] --user U --password P --query "SQL"  # TLS client
 
 # Telemetry Collector Mode
 vyanadb --telemetry-collector --addr <host:port> --data-dir <dir>
@@ -29,6 +31,8 @@ vyanadb --telemetry-collector --addr <host:port> --data-dir <dir>
 | `--data-dir <path>` | Path | *(required for local)* | Path to database data directory |
 | `--query <sql>` | String | — | Run a single statement non-interactively and exit |
 | `--file <path>` | Path | — | Execute a `.sql` script non-interactively and exit |
+| `--user <name>` | String | `$VYANADB_USER` | Login user. Required for `--query`, `--file` and client mode; the REPL prompts if missing. User `vyana` is local-only and rejected in client mode |
+| `--password <pw>` | String | `$VYANADB_PASSWORD` | Login password. Required in client mode (remote) and for every user except the local-only `vyana`, which is passwordless |
 | `--server` | Boolean | `false` | Run as pure TCP daemon (no REPL) |
 | `--host <addr>` | String | `127.0.0.1` | Bind address (server mode) or target host (client mode) |
 | `--port <n>` | Integer | `8926` | TCP port (server mode or client mode) |
@@ -38,15 +42,22 @@ vyanadb --telemetry-collector --addr <host:port> --data-dir <dir>
 | `--buffer-pool-size <n>`| Integer | `50000` | Buffer pool page capacity (pages × 8 KB) |
 | `--cache-size <n>` | Integer | `100000` | Segment cache entry capacity |
 | `--mode <name>` | String | — | Named config section to overlay (`dev`, `prod`, or custom section) |
-| `--cos-endpoint <url>` | String | — | S3 / IBM COS endpoint URL (required when `--storage s3`) |
-| `--aws-access-key <key>`| String | — | HMAC Access Key ID (required when `--storage s3`) |
-| `--aws-secret-key <key>`| String | — | HMAC Secret Access Key (required when `--storage s3`) |
-| `--bucket <name>` | String | — | Remote bucket name (required when `--storage s3`) |
-| `--region <name>` | String | `us-south` | S3 region / COS location constraint |
+| `--s3-endpoint <url>` | String | — | S3 / IBM COS / GCS endpoint URL (required when `--storage s3`) |
+| `--s3-access-key <key>`| String | — | HMAC Access Key ID (required when `--storage s3`) |
+| `--s3-secret-key <key>`| String | — | HMAC Secret Access Key (required when `--storage s3`) |
+| `--s3-bucket <name>` | String | — | Remote bucket name (required when `--storage s3`) |
+| `--s3-region <name>` | String | `us-south` | S3 region / COS location constraint |
+| `--tls` | Boolean | `false` | Server mode: serve TCP, Web UI and MCP over TLS 1.2 / 1.3. Client mode: connect with TLS |
+| `--tls-cert <path>` | Path | — | PEM certificate chain (required with `--tls` in server mode) |
+| `--tls-key <path>` | Path | — | PEM private key (required with `--tls` in server mode) |
+| `--tls-min-version <v>` | String | `1.2` | Oldest accepted TLS version: `1.2` or `1.3` |
+| `--tls-ca <path>` | Path | — | Client mode: PEM CA bundle to verify the server (default: public Mozilla roots) |
 | `--telemetry-collector` | Boolean | `false` | Run the HTTP ingest + query telemetry collector server |
 | `--addr <host:port>` | String | `:9877` | Bind address for telemetry collector |
 | `--version`, `-V` | — | — | Print version and exit |
 | `--help`, `-h` | — | — | Show usage summary and exit |
+
+> **Login required:** every mode except `--server` requires a login. The built-in account **`vyana`** is **strictly passwordless and restricted to local CLI / embedded usage** (`--data-dir`); it cannot have a password set and is rejected in client mode (`--host`) and on every network interface. For remote access, create a user with a password through the local CLI first (`CREATE USER admin WITH PASSWORD '...' SUPERUSER;`). Without credentials, or with wrong credentials, the command exits with status 1 and runs nothing. See [Quick Start](/docs/quick-start#login).
 
 > **Note on Tuning Knobs:** Internal engine tuning parameters (`index_merge_width`, `index_sort_buf_mb`, `load_workers`, `load_shard_floor_mb`, `load_batch_size`, `wal_fsync_ms`, `wal_checkpoint_every`, `wal_flush_buf`, `log_dir`, `log_max_file_mb`) must be configured in `vyanadb.config`, not via CLI flags.
 
@@ -55,24 +66,37 @@ vyanadb --telemetry-collector --addr <host:port> --data-dir <dir>
 ## Examples
 
 ```bash
-# Start interactive REPL with dev profile
+# Start interactive REPL with dev profile (prompts for user and password)
 vyanadb --data-dir ./data --mode dev
 
 # Run TCP server on all interfaces
 vyanadb --data-dir ./data --server --host 0.0.0.0 --port 8926
 
-# Execute SQL file against local data
-vyanadb --data-dir ./data --file ./seed.sql
+# Execute SQL file against local data (local-only passwordless vyana)
+VYANADB_USER=vyana vyanadb --data-dir ./data --file ./seed.sql
 
-# Execute SQL query against running remote server
-vyanadb --host db.example.com --port 8926 --query "SELECT * FROM users;"
+# Execute SQL query against running remote server (user created via the local CLI)
+vyanadb --host db.example.com --port 8926 --user admin --password mypassword \
+  --query "SELECT * FROM users;"
+
+# Run a TLS 1.3-only server, then query it
+vyanadb --data-dir ./data --server --tls --tls-cert server.pem --tls-key server.key --tls-min-version 1.3
+vyanadb --host localhost --port 8926 --tls --tls-ca server.pem --user admin --password mypassword --query "SHOW TABLES;"
 
 # Connect to S3 / IBM COS storage backend
 vyanadb --data-dir ./data \
   --storage s3 \
-  --bucket my-cos-bucket \
-  --region us-south \
-  --cos-endpoint https://s3.us-south.cloud-object-storage.appdomain.cloud \
-  --aws-access-key AKID... \
-  --aws-secret-key SECRET...
+  --s3-bucket my-cos-bucket \
+  --s3-region us-south \
+  --s3-endpoint https://s3.us-south.cloud-object-storage.appdomain.cloud \
+  --s3-access-key AKID... \
+  --s3-secret-key SECRET...
+
+# Google Cloud Storage (S3 interoperability, HMAC key)
+vyanadb --data-dir ./data \
+  --storage s3 \
+  --s3-bucket my-gcs-bucket \
+  --s3-endpoint https://storage.googleapis.com \
+  --s3-access-key GOOG1E... \
+  --s3-secret-key SECRET...
 ```

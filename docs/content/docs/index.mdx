@@ -22,7 +22,8 @@ It runs as a standalone interactive REPL, a non-interactive script executor, or 
 | **🤖 AI-Native & MCP** | Built-in Model Context Protocol server for Claude, Cursor, and LLM integrations |
 | **🔢 Vector Search** | Native `VECTOR(n)` type with L2 (`<->`), cosine (`<=>`), and inner-product (`<#>`) k-NN search |
 | **🔐 User Management** | Users, roles, table/column/row-level privileges, and row visibility policies |
-| **☁️ S3 / IBM COS Storage** | Pluggable remote storage backend with AWS Signature V4 |
+| **☁️ S3 / IBM COS / GCS Storage** | Pluggable remote storage backend with AWS Signature V4; works with Google Cloud Storage via HMAC keys |
+| **🔒 TLS 1.2 / 1.3** | Optional rustls-based encryption for the TCP server, Web UI and MCP server, with no plaintext fallback |
 
 ## Core Characteristics
 
@@ -31,7 +32,7 @@ It runs as a standalone interactive REPL, a non-interactive script executor, or 
 | Language | Rust 2021 edition |
 | Page size | 8 KB slotted pages |
 | Segment sizes | `dev` (32 MB) · `medium` (128 MB) · `large` (512 MB) |
-| Storage Backends | Local filesystem · IBM Cloud Object Storage · AWS S3 |
+| Storage Backends | Local filesystem · IBM Cloud Object Storage · AWS S3 · Google Cloud Storage |
 | Transactions | WAL-backed, implicit auto-commit, explicit `BEGIN`/`COMMIT`/`ROLLBACK` |
 | Indexing | B+ Tree (point, range, `BETWEEN`, `IN`) |
 | Default TCP port | `8926` |

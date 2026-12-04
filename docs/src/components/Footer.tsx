@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { CURRENT_VERSION } from '../data/version';
 
 const footerColumns = [
   {
@@ -86,7 +87,7 @@ export default function Footer() {
               A high-performance SQL database engine written in Rust for interactive use, TCP server deployments, and AI workloads. MIT licensed.
             </p>
             <motion.a
-              href="https://github.com/ibm/vyanadb"
+              href="https://github.com/IBM/VyanaDB"
               target="_blank"
               rel="noreferrer"
               className="mt-5 inline-flex items-center gap-2 px-3.5 py-2 rounded-full border border-line text-slate text-[12px] font-medium hover:border-pulse/40 hover:text-pulse transition-colors"
@@ -137,7 +138,7 @@ export default function Footer() {
               animate={{ opacity: [1, 0.3, 1] }}
               transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
             />
-            v0.1.0 · active development
+            {CURRENT_VERSION} · active development
           </div>
         </motion.div>
       </div>

@@ -55,7 +55,7 @@ Welcome to the comprehensive VyanaDB manual. This reference provides an all-in-o
 # Build from source
 cargo build --release
 
-# Start an interactive REPL
+# Start an interactive REPL (prompts for user; local-only account vyana is passwordless)
 vyanadb --data-dir ./mydb
 
 # Start a multi-threaded TCP server
@@ -98,7 +98,7 @@ COMMIT;
 ```
 
 - **Write-Ahead Log (WAL)**: All modifications append to `wal/wal.log` before pages are flushed to segments.
-- **Crash Recovery**: On startup, VyanaDB replays committed WAL frames from the last checkpoint to reconstruct uncheckpointed writes.
+- **Crash Recovery**: On startup, VyanaDB redoes the full-page images of committed transactions from the WAL to reconstruct writes that were not yet sealed to a segment. On `SIGTERM`/`SIGINT` the server flushes and truncates the WAL before exiting.
 - **Rollback Mechanics**: Executing `ROLLBACK` reverts uncommitted in-memory page frames and undoes secondary index insertions.
 
 ---
@@ -155,7 +155,7 @@ INSERT INTO analytics.events (event_name, user_id) VALUES
 UPDATE users SET login_count = login_count + 1 WHERE id = 101;
 
 -- Delete
-DELETE FROM sessions WHERE expires_at < 1718000000;
+DELETE FROM sessions WHERE expires_at < '2024-06-10 07:46:40';
 ```
 
 ### Secondary Indexes (B+ Tree)
@@ -245,7 +245,7 @@ let result = engine.execute("SELECT * FROM users;")?;
 
 ### Java / JDBC
 - Driver: `com.vyanadb.jdbc.VyanaDriver`
-- Connection URL: `jdbc:vyanadb://localhost:8926/vyanadb`
+- Connection URL: `jdbc:vyanadb://localhost:8926/vyanadb` (pass `user` and `password`; add `?ssl=true` for a TLS server)
 
 ---
 
@@ -253,7 +253,8 @@ let result = engine.execute("SELECT * FROM users;")?;
 
 VyanaDB includes an integrated authentication and authorization subsystem:
 
-- **Superuser**: `vyana` (created during initial setup)
+- **Login required**: every connection (REPL, `--query`/`--file`, TCP, JDBC) must present a login identity. The default account `vyana` is strictly passwordless and restricted to local CLI only. Remote/network connections require a created user with a password.
+- **Superuser**: `vyana` (local CLI bootstrap superuser)
 - **Role Management**:
   ```sql
   CREATE ROLE reporting;

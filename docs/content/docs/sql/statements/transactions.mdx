@@ -50,7 +50,7 @@ UPDATE accounts SET balance = balance + 500.00 WHERE account_id = 'ACC-02';
 
 -- Record ledger entry
 INSERT INTO ledger (source, target, amount, timestamp)
-VALUES ('ACC-01', 'ACC-02', 500.00, 1718000000);
+VALUES ('ACC-01', 'ACC-02', 500.00, '2024-06-10 07:46:40');
 
 COMMIT;
 ```
@@ -72,5 +72,26 @@ ROLLBACK;
 
 VyanaDB balances high write throughput with strict durability:
 - **`wal_fsync_ms`**: Background thread flushes WAL buffers periodically (default: `200` ms). Set to `0` to disable the background periodic flush thread.
-- **`wal_checkpoint_every`**: Automatically writes a checkpoint record and truncates pre-checkpoint records every N operations (default: `100000` records).
-- **Crash Recovery**: On startup after an unclean shutdown, VyanaDB scans `wal/wal_records.bin` from the last recorded checkpoint offset and recovers all active and committed operations.
+- **`wal_checkpoint_every`**: Once N records have accumulated (default: `100000`), the engine flushes and seals the data pages and then truncates the WAL. The checkpoint is deferred while an explicit transaction is open.
+- **Crash Recovery**: On startup after an unclean shutdown, VyanaDB redoes the full-page images of **committed** transactions from the WAL. Uncommitted and aborted transactions are not redone. See [Storage & Durability](/docs/operations/storage-durability#crash-recovery).
+- **Graceful shutdown**: On `SIGTERM`/`SIGINT` the server flushes, seals the active segment and truncates the WAL before exiting.
+
+---
+
+## Concurrent Connections
+
+The engine has a single transaction slot shared by every TCP connection. While one connection has a transaction open, statements from other connections (except `SET USER` logins) wait for up to 10 seconds. They can neither see the uncommitted rows nor commit or roll them back. If the transaction is still open after 10 seconds, the waiting statement fails with:
+
+```text
+another connection has a transaction open; try again later
+```
+
+If a connection closes while it owns an open transaction, the server rolls the transaction back so it cannot block other connections.
+
+## JDBC Transaction Behavior
+
+The [JDBC driver](/docs/connectivity/jdbc-dbeaver) follows standard JDBC semantics:
+
+- `setAutoCommit(false)` sends `BEGIN`; `setAutoCommit(true)` commits the open transaction.
+- With auto-commit off, `commit()` and `rollback()` end the current transaction and immediately start a new one.
+- `close()` rolls back any transaction that is still open.

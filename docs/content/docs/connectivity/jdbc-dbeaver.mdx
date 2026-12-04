@@ -13,7 +13,7 @@ VyanaDB provides an official **Type 4 pure Java JDBC driver** (`com.vyanadb.jdbc
 | **Protocol** | VyanaDB native line-delimited TCP / JSON wire protocol |
 | **JDBC Version** | 4.2 |
 | **Java Requirement** | Java 11+ |
-| **Dependencies** | None (zero third-party dependencies) |
+| **Dependencies** | None (zero third-party runtime dependencies) |
 | **JAR Size** | ~41 KB |
 
 ---
@@ -31,11 +31,59 @@ jdbc:vyanadb://127.0.0.1:8926/vyanadb
 
 ---
 
+## Authentication
+
+Authentication is required. The driver logs in with the `user` and `password` you supply right after the server greeting.
+
+> **Security Note:** User `vyana` is restricted exclusively to local CLI / embedded usage and cannot connect over JDBC. You must create a dedicated user with a password via the local CLI before connecting over JDBC.
+
+Pass credentials as connection properties (recommended) or in the URL query string, where values are percent-decoded:
+
+```
+# User with password
+jdbc:vyanadb://127.0.0.1:8926/vyanadb?user=alice&password=s3cret%21
+```
+
+- If both are given, the properties win.
+- Every JDBC connection requires a non-empty password.
+- Missing or malformed credentials are rejected before a socket is opened.
+- User names may contain only letters, digits and `_`. Passwords must be printable ASCII with no line breaks.
+- Failures throw `SQLException`. The password never appears in error messages.
+
+| SQLState | Meaning |
+|---|---|
+| `28000` | Login rejected (wrong, empty or unknown credentials) |
+| `08001` | Connection or network error |
+| `53300` | Connection limit reached (`CONNECTION LIMIT`) |
+
+Without TLS the password travels unencrypted; see [TLS](#tls-encrypted-connections) below.
+
+---
+
+## TLS (Encrypted Connections)
+
+For a TLS-enabled server (TLS 1.3 preferred, TLS 1.2 accepted), add `ssl=true`. The certificate and host name are verified.
+
+```
+jdbc:vyanadb://db.example.com:8926/vyanadb?ssl=true
+jdbc:vyanadb://db.example.com:8926/vyanadb?ssl=true&sslrootcert=/path/to/ca.pem
+```
+
+`ssl` and `sslrootcert` can also be passed as connection properties. Without `sslrootcert` the JVM trust store is used. See [Network & Transport Security](/docs/security/tls).
+
+---
+
+## Transactions
+
+The driver supports real transactions. With `setAutoCommit(false)` a transaction is opened with `BEGIN` and stays open until `commit()` or `rollback()`, after which a new one is opened for the following statements. Switching back to auto-commit commits the open transaction, and closing a connection with an open transaction rolls it back. See [Transactions](/docs/sql/statements/transactions#jdbc-transaction-behavior).
+
+---
+
 ## Obtaining the JDBC Driver
 
 The JDBC JAR is included **only** in the VyanaDB tar distribution
-(`jdbc/jar/vyanadb-jdbc-0.1.0.jar`). Download the latest release from the
-[VyanaDB GitHub Releases](https://github.com/ibm/vyanadb/releases) page.
+(`jdbc/jar/vyanadb-jdbc-{{version_number}}.jar`). Download the latest release from the
+[VyanaDB GitHub Releases](https://github.com/IBM/VyanaDB/releases) page.
 
 ---
 
@@ -49,7 +97,7 @@ import java.sql.Statement;
 
 public class Main {
     public static void main(String[] args) throws Exception {
-        String url = "jdbc:vyanadb://127.0.0.1:8926/vyanadb";
+        String url = "jdbc:vyanadb://127.0.0.1:8926/vyanadb?user=admin&password=mypassword";
         
         try (Connection conn = DriverManager.getConnection(url);
              Statement stmt = conn.createStatement()) {
@@ -81,6 +129,7 @@ public class Main {
    - **Class Name**: `com.vyanadb.jdbc.VyanaDriver`
    - **URL Template**: `jdbc:vyanadb://{host}:{port}/{database}`
    - **Default Port**: `8926`
-4. In the **Libraries** tab, click **Add File** and select `jdbc/jar/vyanadb-jdbc-0.1.0.jar`.
+4. In the **Libraries** tab, click **Add File** and select `jdbc/jar/vyanadb-jdbc-{{version_number}}.jar`.
 5. Save the driver, then create a new Connection using the **VyanaDB** driver.
-6. Connect and open the SQL Editor to start executing queries.
+6. Enter **Username** and **Password** (e.g. `admin` / `mypassword`).
+7. Connect and open the SQL Editor to start executing queries.

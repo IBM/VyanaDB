@@ -57,6 +57,26 @@ SELECT name, price, price * 1.08 AS price_with_tax FROM products;
 SELECT DISTINCT category FROM products;
 ```
 
+### SELECT Without FROM
+
+A `SELECT` with no `FROM` clause evaluates its select list once and returns a single row. Trailing `WHERE`, `ORDER BY`, `LIMIT` and `OFFSET` clauses still apply, and it can be used as a branch of a `UNION`:
+
+```sql
+SELECT 1;
+SELECT NULL + 1;
+SELECT 1 AS a, 'x' AS b UNION SELECT 2, 'y';
+```
+
+`SELECT *` with no table is an error (`SELECT * with no tables specified is not valid`).
+
+### Identifier Qualification
+
+Columns may be qualified by a table or alias (`table.column`) and tables by a schema (`schema.table`). Three-part names (`schema.table.column`) are not supported and are rejected with `schema.tablename.columnname is not supported`. Give the table an alias instead:
+
+```sql
+SELECT o.id FROM analytics.orders AS o;
+```
+
 ---
 
 ## Filtering with WHERE
@@ -165,6 +185,17 @@ FROM HighValueOrders AS h
 JOIN customers AS c ON h.customer_id = c.id
 ORDER BY h.total_spent DESC;
 ```
+
+A CTE can be joined to other tables or to other CTEs, on either the left or the right side of the `JOIN`:
+
+```sql
+WITH recent AS (SELECT id, customer_id FROM orders WHERE id > 1000)
+SELECT c.name, r.id
+FROM customers AS c
+JOIN recent AS r ON r.customer_id = c.id;
+```
+
+`UNION` branches may themselves contain joins, subqueries or CTEs.
 
 ---
 

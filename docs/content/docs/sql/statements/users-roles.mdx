@@ -8,7 +8,7 @@ sidebarTitle: Users & Roles
 
 VyanaDB supports user and role management with fine-grained authorization via SQL statements. User passwords are stored as salted hashes (never in plaintext).
 
-The default superuser account `vyana` is created automatically on initial database startup and cannot be dropped.
+The default superuser account `vyana` is created automatically on initial database startup. It is **strictly passwordless and restricted exclusively to local CLI / embedded usage**. It cannot be dropped, and setting a password on `vyana` is disallowed.
 
 ---
 
@@ -22,8 +22,10 @@ CREATE USER username WITH PASSWORD 'password'
     [CREATEDB]            -- Permission to create databases/schemas
     [CREATEROLE]          -- Permission to create roles
     [NOLOGIN]             -- Prohibits authentication
-    [CONNECTION LIMIT n]; -- Max concurrent sessions (-1 = unlimited)
+    [CONNECTION LIMIT n]; -- Max concurrent sessions (1 is enforced)
 ```
+
+> **Security Note:** All created users must have a non-empty password. For remote access (TCP wire, JDBC, Web UI, MCP, REST), create a dedicated user with a password via the local CLI before connecting remotely.
 
 ### Modifying & Dropping Users
 
@@ -32,10 +34,13 @@ ALTER USER alice WITH PASSWORD 'newpassword' SUPERUSER;
 DROP USER alice;
 ```
 
+- Users without superuser rights can change their own password; modifying other users or role attributes requires superuser / `CREATEROLE` privileges.
+- Setting a password on `vyana` via `ALTER USER vyana WITH PASSWORD ...` is disallowed.
+
 ### Switching Active Session User
 
 ```sql
--- Switch active session user
+-- Switch active session user over network connection (password-protected account)
 SET USER alice WITH PASSWORD 'secret123';
 
 -- Inspect current identity
@@ -87,6 +92,11 @@ GRANT SELECT (id, name, created_at) ON TABLE public.employees TO hr_viewer;
 
 When a user with `hr_viewer` role queries `SELECT * FROM employees`, unauthorized columns (e.g. `salary`) are automatically omitted.
 
+- Naming an unauthorized column in the select list is rejected with a `permission denied` error.
+- Filtering on a column reveals its values, so a `WHERE` clause that references an unauthorized column is rejected too.
+- `COUNT(*)` is allowed because it reveals only a row count.
+- `GRANT SELECT (cols) ON TABLE t` and `GRANT ... ON TABLE t` fail with `table t does not exist` when the table does not exist (system `vy_*` tables are exempt).
+
 ### 3. Row-Level Visibility Policies
 
 Attach dynamic predicate filters to roles on tables:
@@ -99,6 +109,9 @@ GRANT ROW POLICY ON employees TO hr_role WHERE department = 'Engineering';
 -- Revoke row policy
 REVOKE ROW POLICY ON orders FROM customer_role;
 ```
+
+- `CURRENT_USER` (or `CURRENT_USER()`) in a policy resolves to the name of the calling user.
+- Row policies apply to `SELECT`, `UPDATE` and `DELETE`. An `UPDATE` or `DELETE` only touches rows the user is allowed to see.
 
 ---
 
@@ -121,11 +134,14 @@ SELECT * FROM vy_row_policies; -- Active row-level security policies
 All passwords set via `CREATE USER` or `ALTER USER` are stored as a **salted hash** — a random UUID salt combined with multiple FNV-1a rounds. Passwords are never stored or logged in plaintext.
 
 - Failed authentication attempts return a generic error to prevent username enumeration.
-- Credentials are validated on every connection handshake.
-- The default superuser `vyana` is created at startup; change its password immediately in production:
+- Credentials are validated on every connection. The REPL, `--query`/`--file`, the TCP server, client mode and JDBC all require a login; TCP clients send `SET USER <name> WITH PASSWORD '...'` first.
+- A failed login closes a TCP connection after a short delay, and idle unauthenticated connections time out after 30 seconds.
+- Each connection keeps its own identity; one client's `SET USER` does not affect other connections.
+- The default superuser `vyana` is strictly passwordless and restricted exclusively to local embedded / CLI access.
+- All remote and network interfaces (TCP wire protocol, JDBC, Web UI, MCP, and REST API) reject user `vyana` and require creating a dedicated user with a password via the local CLI:
 
 ```sql
-ALTER USER vyana WITH PASSWORD 'YourStrongRandomPassword!';
+CREATE USER admin WITH PASSWORD 'YourStrongRandomPassword!' SUPERUSER;
 ```
 
 ---
