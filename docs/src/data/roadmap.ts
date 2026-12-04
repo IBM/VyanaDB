@@ -53,7 +53,7 @@ export const statusConfig: Record<MilestoneStatus, { label: string; icon: string
 export const milestones: Milestone[] = [
   // ── v1.0.0 — Current Release ──────────────────────────────────────────────
   {
-    version: 'v1.0',
+    version: 'v1.0.0',
     label: 'Foundation Release',
     date: 'Current — Production Ready',
     status: 'done',
@@ -125,7 +125,7 @@ export const milestones: Milestone[] = [
 
   // ── v1.1.0 — Next Release ─────────────────────────────────────────────────
   {
-    version: 'v1.1',
+    version: 'v1.1.0',
     label: 'Query Engine Maturity',
     date: 'Up Next',
     status: 'current',

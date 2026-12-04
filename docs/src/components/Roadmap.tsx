@@ -222,7 +222,7 @@ function RocketStage({ milestone, index, totalStages, openFeatures, onToggleFeat
   const isDone     = milestone.status === 'done';
   const isCurrent  = milestone.status === 'current';
   const isFuture   = milestone.status === 'future';
-  const stageNum   = totalStages - index; // v1.0 is stage 4 (top), v0.1 is stage 1 (bottom)
+  const stageNum   = totalStages - index; // v1.0.0 is stage 4 (top), v0.1 is stage 1 (bottom)
 
   // Colour-coded by status
   const stColor = milestone.color;
@@ -519,7 +519,7 @@ function RocketNose({ color }: { color: string }) {
         }} />
         <div className="w-9 h-6 flex items-center justify-center rounded-b-xl text-ink font-mono font-bold text-[10px]"
           style={{ background: color }}>
-          v1.0
+          v1.0.0
         </div>
       </div>
       <div className="font-mono text-[10px] uppercase tracking-widest mt-1" style={{ color: color + 'aa' }}>
@@ -586,7 +586,7 @@ export default function Roadmap() {
     });
   };
 
-  // Stages rendered top-to-bottom as v1.0 → v0.3 → v0.2 → v0.1
+  // Stages rendered top-to-bottom as v1.0.0 → v0.3 → v0.2 → v0.1
   // (nose cone at top = future goal, launchpad at bottom = foundation)
   const stages = [...milestones].reverse();
 
