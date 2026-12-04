@@ -81,9 +81,9 @@ The driver supports real transactions. With `setAutoCommit(false)` a transaction
 
 ## Obtaining the JDBC Driver
 
-The JDBC JAR is included **only** in the VyanaDB tar distribution
-(`jdbc/jar/vyanadb-jdbc-{{version_number}}.jar`). Download the latest release from the
-[VyanaDB GitHub Releases](https://github.com/IBM/VyanaDB/releases) page.
+The JDBC JAR (`vyanadb-jdbc-{{version_number}}.jar`) is included in every VyanaDB release archive
+(`.tar.gz` and `.zip`), next to the `vyanadb` binary. Download the archive for your platform from the
+[VyanaDB GitHub Releases](https://github.com/IBM/VyanaDB/releases) page and extract it.
 
 ---
 
@@ -129,7 +129,7 @@ public class Main {
    - **Class Name**: `com.vyanadb.jdbc.VyanaDriver`
    - **URL Template**: `jdbc:vyanadb://{host}:{port}/{database}`
    - **Default Port**: `8926`
-4. In the **Libraries** tab, click **Add File** and select `jdbc/jar/vyanadb-jdbc-{{version_number}}.jar`.
+4. In the **Libraries** tab, click **Add File** and select `vyanadb-jdbc-{{version_number}}.jar` from the extracted release archive.
 5. Save the driver, then create a new Connection using the **VyanaDB** driver.
 6. Enter **Username** and **Password** (e.g. `admin` / `mypassword`).
 7. Connect and open the SQL Editor to start executing queries.
