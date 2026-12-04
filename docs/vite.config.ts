@@ -7,5 +7,5 @@ export default defineConfig({
   resolve: {
     alias: { '@': path.resolve(__dirname, './src') },
   },
-  base: '/Patronus/vyanadb-docs/',
+  base: '/VyanaDB/',
 });

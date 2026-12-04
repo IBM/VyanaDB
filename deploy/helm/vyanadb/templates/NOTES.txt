@@ -1,0 +1,45 @@
+VyanaDB {{ .Chart.AppVersion }} deployed as {{ include "vyanadb.fullname" . }}.
+
+Connect from inside the cluster:
+  {{ include "vyanadb.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.port }}
+
+Connect from your machine:
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "vyanadb.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }}
+{{- if .Values.config.tls.enabled }}
+
+TLS is ON (minimum TLS {{ .Values.config.tls.minVersion }}); plaintext connections are refused.
+  vyanadb --host <host> --port {{ .Values.service.port }} --tls [--tls-ca ca.pem] --user <user> --password <password> --query "SHOW TABLES;"
+  JDBC: jdbc:vyanadb://<host>:{{ .Values.service.port }}?user=<user>&password=<password>&ssl=true[&sslrootcert=/path/ca.pem]
+{{- end }}
+{{- if .Values.config.webUi.enabled }}
+
+Web UI ({{ include "vyanadb.fullname" . }}-webui, type {{ .Values.config.webUi.service.type }}):
+{{- if eq .Values.config.webUi.service.type "NodePort" }}
+  minikube:   minikube service {{ include "vyanadb.fullname" . }}-webui --namespace {{ .Release.Namespace }}
+  other:      {{ if .Values.config.tls.enabled }}https{{ else }}http{{ end }}://<node-ip>:$(kubectl --namespace {{ .Release.Namespace }} get svc {{ include "vyanadb.fullname" . }}-webui -o jsonpath='{.spec.ports[0].nodePort}')
+{{- else if eq .Values.config.webUi.service.type "LoadBalancer" }}
+  kubectl --namespace {{ .Release.Namespace }} get svc {{ include "vyanadb.fullname" . }}-webui   # use EXTERNAL-IP:{{ .Values.config.webUi.port }}
+{{- else }}
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "vyanadb.fullname" . }}-webui {{ .Values.config.webUi.port }}:{{ .Values.config.webUi.port }}
+{{- end }}
+{{- if .Values.config.tls.enabled }}
+  Log in with a VyanaDB user (HTTP Basic auth over HTTPS).
+{{- else }}
+  Log in with a VyanaDB user (HTTP Basic auth, plain HTTP: do not expose publicly).
+{{- end }}
+{{- end }}
+{{- if .Values.config.mcp.enabled }}
+
+MCP ({{ include "vyanadb.fullname" . }}-mcp, type {{ .Values.config.mcp.service.type }}):
+{{- if eq .Values.config.mcp.service.type "NodePort" }}
+  minikube:   minikube service {{ include "vyanadb.fullname" . }}-mcp --namespace {{ .Release.Namespace }}
+{{- else if eq .Values.config.mcp.service.type "LoadBalancer" }}
+  kubectl --namespace {{ .Release.Namespace }} get svc {{ include "vyanadb.fullname" . }}-mcp   # use EXTERNAL-IP:{{ .Values.config.mcp.port }}
+{{- else }}
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "vyanadb.fullname" . }}-mcp {{ .Values.config.mcp.port }}:{{ .Values.config.mcp.port }}
+{{- end }}
+  Endpoint path: /vyana_mcp
+  Note: MCP only accepts localhost as the Host header. Port-forward the Service
+  and connect to {{ if .Values.config.tls.enabled }}https{{ else }}http{{ end }}://localhost:{{ .Values.config.mcp.port }}/vyana_mcp; calls via the Service name,
+  a NodePort or a LoadBalancer are rejected with 403.
+{{- end }}

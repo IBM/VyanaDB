@@ -1,0 +1,19 @@
+{{- if .Values.config.webUi.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "vyanadb.fullname" . }}-webui
+  labels:
+    {{- include "vyanadb.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.config.webUi.service.type }}
+  ports:
+    - name: web-ui
+      port: {{ .Values.config.webUi.port }}
+      targetPort: web-ui
+      {{- if and (ne .Values.config.webUi.service.type "ClusterIP") .Values.config.webUi.service.nodePort }}
+      nodePort: {{ .Values.config.webUi.service.nodePort }}
+      {{- end }}
+  selector:
+    {{- include "vyanadb.selectorLabels" . | nindent 4 }}
+{{- end }}

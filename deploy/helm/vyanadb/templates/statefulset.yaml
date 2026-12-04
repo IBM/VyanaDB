@@ -1,0 +1,162 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "vyanadb.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "vyanadb.labels" . | nindent 4 }}
+spec:
+  # VyanaDB is a single-node embedded-storage server; do not scale beyond 1.
+  replicas: 1
+  serviceName: {{ include "vyanadb.fullname" . }}
+  selector:
+    matchLabels:
+      {{- include "vyanadb.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "vyanadb.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        # trivy:ignore:KSV-0125 -- official project image from IBM Container Registry (icr.io/cpopen)
+        - name: vyanadb
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            - name: VYANADB_STORAGE
+              value: {{ .Values.config.storage | quote }}
+            {{- if eq .Values.config.storage "s3" }}
+            - name: VYANADB_S3_ENDPOINT
+              value: {{ required "s3.endpoint is required when config.storage=s3" .Values.s3.endpoint | quote }}
+            - name: VYANADB_S3_BUCKET
+              value: {{ required "s3.bucket is required when config.storage=s3" .Values.s3.bucket | quote }}
+            - name: VYANADB_S3_REGION
+              value: {{ .Values.s3.region | quote }}
+            - name: VYANADB_S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.s3.existingSecret | default (printf "%s-s3" (include "vyanadb.fullname" .)) }}
+                  key: {{ .Values.s3.accessKeyKey }}
+            - name: VYANADB_S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.s3.existingSecret | default (printf "%s-s3" (include "vyanadb.fullname" .)) }}
+                  key: {{ .Values.s3.secretKeyKey }}
+            {{- end }}
+            - name: VYANADB_DATABASE
+              value: {{ .Values.config.database | quote }}
+            {{- if .Values.config.mode }}
+            - name: VYANADB_MODE
+              value: {{ .Values.config.mode | quote }}
+            {{- end }}
+            {{- if .Values.config.segmentSize }}
+            - name: VYANADB_SEGMENT_SIZE
+              value: {{ .Values.config.segmentSize | quote }}
+            {{- end }}
+            {{- range $env, $val := dict "VYANADB_BUFFER_POOL_SIZE" .Values.config.bufferPoolSize "VYANADB_CACHE_SIZE" .Values.config.cacheSize "VYANADB_WAL_FSYNC_MS" .Values.config.walFsyncMs "VYANADB_INDEX_MERGE_WIDTH" .Values.config.indexMergeWidth "VYANADB_INDEX_SORT_BUF_MB" .Values.config.indexSortBufMb "VYANADB_LOAD_WORKERS" .Values.config.loadWorkers }}
+            {{- if not (kindIs "invalid" $val) }}
+            - name: {{ $env }}
+              value: {{ int64 $val | quote }}
+            {{- end }}
+            {{- end }}
+            - name: VYANADB_PORT
+              value: {{ .Values.config.port | quote }}
+            - name: VYANADB_WEB_UI
+              value: {{ .Values.config.webUi.enabled | quote }}
+            - name: VYANADB_WEB_UI_PORT
+              value: {{ .Values.config.webUi.port | quote }}
+            - name: VYANADB_MCP
+              value: {{ .Values.config.mcp.enabled | quote }}
+            - name: VYANADB_MCP_PORT
+              value: {{ .Values.config.mcp.port | quote }}
+            {{- if .Values.config.tls.enabled }}
+            - name: VYANADB_TLS
+              value: "true"
+            - name: VYANADB_TLS_CERT
+              value: /etc/vyanadb/tls/{{ .Values.config.tls.certKey }}
+            - name: VYANADB_TLS_KEY
+              value: /etc/vyanadb/tls/{{ .Values.config.tls.keyKey }}
+            - name: VYANADB_TLS_MIN_VERSION
+              value: {{ .Values.config.tls.minVersion | toString | quote }}
+            {{- end }}
+          ports:
+            - name: sql
+              containerPort: {{ .Values.config.port }}
+            {{- if .Values.config.webUi.enabled }}
+            - name: web-ui
+              containerPort: {{ .Values.config.webUi.port }}
+            {{- end }}
+            {{- if .Values.config.mcp.enabled }}
+            - name: mcp
+              containerPort: {{ .Values.config.mcp.port }}
+            {{- end }}
+          readinessProbe:
+            tcpSocket:
+              port: sql
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: sql
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /home/vyana/data
+            # Writable scratch space: the root filesystem is read-only.
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.config.tls.enabled }}
+            - name: tls
+              mountPath: /etc/vyanadb/tls
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- if .Values.config.tls.enabled }}
+        - name: tls
+          secret:
+            secretName: {{ required "config.tls.existingSecret is required when config.tls.enabled=true" .Values.config.tls.existingSecret }}
+            defaultMode: 0440
+        {{- end }}
+        {{- if not .Values.persistence.enabled }}
+        - name: data
+          emptyDir: {}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  {{- if .Values.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          {{- toYaml .Values.persistence.accessModes | nindent 10 }}
+        {{- with .Values.persistence.storageClassName }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.persistence.size }}
+  {{- end }}
