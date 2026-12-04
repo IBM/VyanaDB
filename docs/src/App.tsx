@@ -45,7 +45,7 @@ function AnimatedRoutes() {
 
 export default function App() {
   return (
-    <BrowserRouter basename="/Patronus/vyanadb-docs">
+    <BrowserRouter basename="/VyanaDB">
       <ScrollToTop />
       <Navbar />
       <AnimatedRoutes />
