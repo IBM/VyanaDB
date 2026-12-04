@@ -1,0 +1,107 @@
+---
+title: Python Client
+description: Query VyanaDB from Python using the native TCP wire protocol or HTTP REST endpoints.
+sidebarTitle: Python
+---
+
+# Python Client
+
+VyanaDB can be queried from Python applications using the TCP wire protocol socket connection or through the embedded HTTP REST API.
+
+---
+
+## 1. Native TCP Wire Client
+
+VyanaDB uses a line-delimited TCP protocol on port `8926`. Every statement terminates with a semicolon (`;\n`), and the server responds with a JSON line.
+
+### Complete Client Implementation
+
+```python
+import socket
+import json
+
+class VyanaDB:
+    def __init__(self, host="127.0.0.1", port=8926):
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.sock.connect((host, port))
+        self.reader = self.sock.makefile("r", encoding="utf-8")
+        
+        # Read server greeting handshake: VYANADB/1 OK <database>
+        self.greeting = self.reader.readline().strip()
+
+    def query(self, sql: str) -> dict:
+        stmt = sql.strip().rstrip(";") + ";\n"
+        self.sock.sendall(stmt.encode("utf-8"))
+        line = self.reader.readline()
+        if not line:
+            raise ConnectionError("Server closed connection unexpectedly")
+        return json.loads(line)
+
+    def close(self):
+        try:
+            self.sock.sendall(b"QUIT\n")
+        finally:
+            self.sock.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.close()
+```
+
+### Usage Example
+
+```python
+with VyanaDB() as db:
+    # Create table
+    db.query("CREATE TABLE IF NOT EXISTS items (id SERIAL PRIMARY KEY, name TEXT, vec VECTOR(3));")
+    
+    # Insert record with vector embedding
+    db.query("INSERT INTO items (name, vec) VALUES ('Widget A', '[0.12, 0.45, 0.88]');")
+    
+    # Query with vector distance ordering
+    result = db.query("SELECT id, name, vec <-> '[0.10, 0.40, 0.90]' AS dist FROM items ORDER BY dist ASC LIMIT 5;")
+    
+    print("Success:", result.get("success"))
+    print("Rows:", result.get("rows"))
+```
+
+---
+
+## 2. HTTP REST Client
+
+When `web_ui = true` is configured in `vyanadb.config`, query VyanaDB via HTTP:
+
+```python
+import requests
+
+response = requests.post(
+    "http://127.0.0.1:8081/api/v1/execute",
+    json={"sql": "SELECT * FROM items LIMIT 10;"}
+)
+
+data = response.json()
+print("Columns:", data["columns"])
+print("Rows:", data["rows"])
+```
+
+---
+
+## Inserting NumPy Vectors
+
+Convert NumPy embedding arrays to VyanaDB vector string literals:
+
+```python
+import numpy as np
+
+def array_to_vector_literal(arr: np.ndarray) -> str:
+    return "[" + ", ".join(f"{float(x):.6f}" for x in arr) + "]"
+
+# Example:
+emb = np.random.randn(1536).astype(np.float32)
+vec_sql = array_to_vector_literal(emb)
+
+with VyanaDB() as db:
+    db.query(f"INSERT INTO document_embeddings (title, embedding) VALUES ('Doc 1', '{vec_sql}');")
+```

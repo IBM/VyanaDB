@@ -1,0 +1,113 @@
+---
+title: Configuration
+description: Configuration file syntax, parameter reference, and mode profiles in vyanadb.config.
+---
+
+VyanaDB resolves configuration from `<data-dir>/vyanadb.config` on startup. If the file does not exist, it is automatically generated from built-in defaults.
+
+## Configuration Precedence
+
+VyanaDB applies settings in strict order of precedence (highest to lowest):
+
+1. **CLI flags** (e.g. `--port 8926`, `--buffer-pool-size 50000`)
+2. **Named `[mode]` section** in `vyanadb.config` (when `--mode dev|prod` is passed)
+3. **Flat section** of `<data-dir>/vyanadb.config`
+4. **Built-in Rust defaults**
+
+---
+
+## Configuration File Reference (`vyanadb.config`)
+
+```ini
+# ── Server / Network ─────────────────────────────────────────────────────────
+server   = false        # true → start TCP server daemon instead of REPL
+host     = 127.0.0.1    # Bind address for server mode
+port     = 8926         # TCP listen port
+database = vyanadb      # Database name in server handshake
+
+# ── Web UI ────────────────────────────────────────────────────────────────────
+web_ui      = false     # Start embedded Leptos/WASM browser SQL shell
+web_ui_port = 8081      # http://<host>:<web_ui_port>/
+
+# ── MCP Server ───────────────────────────────────────────────────────────────
+mcp      = false        # Start Model Context Protocol HTTP endpoint
+mcp_port = 8080         # http://<host>:<mcp_port>/vyana_mcp
+
+# ── Storage Engine ───────────────────────────────────────────────────────────
+storage          = local    # local | s3
+segment_size     = large    # dev (32 MB) | medium (128 MB) | large (512 MB)
+buffer_pool_size = 50000    # Pages (8 KB each) in memory buffer pool (~390 MB)
+cache_size       = 100000   # Decoded segment headers in cache
+
+# ── S3 / IBM COS Remote Storage (active when storage = s3) ───────────────────
+aws_s3_endpoint   =  <cos_endpoint>        # e.g. https://s3.us-south.cloud-object-storage.appdomain.cloud
+aws_s3_access_key =  <aws_access_key>      # HMAC Access Key ID
+aws_s3_secret_key =  <aws_secret_key>      # HMAC Secret Access Key
+aws_s3_bucket     =  <bucket>              # COS / S3 bucket name
+aws_s3_region     =  us-south              # COS location constraint / AWS region
+
+# ── Index Build (config-file only) ───────────────────────────────────────────
+index_merge_width  = 32     # Max open run files during k-way merge (>= 2)
+index_sort_buf_mb  = 256    # In-memory sort buffer per index build (MB)
+
+# ── Bulk Load (config-file only) ─────────────────────────────────────────────
+load_workers         = 0        # 0 = auto (available_cpus / 2)
+max_load_workers     = 0        # 0 = no cap
+load_shard_floor_mb  = 64       # Min file size (MB) for parallel CSV sharding
+load_batch_size      = 100000   # Rows buffered per ingest batch
+
+# ── WAL (config-file only) ───────────────────────────────────────────────────
+wal_fsync_ms         = 200      # Background fsync interval in ms (0 = disabled)
+wal_checkpoint_every = 100000   # WAL records between auto-checkpoints
+wal_flush_buf        = 10000    # WAL records buffered before auto-flush
+
+# ── Logging (config-file only) ───────────────────────────────────────────────
+log_dir          = logs         # Relative path resolves to <data-dir>/logs
+log_max_file_mb  = 300          # Max size before log file rotation
+
+# ── Telemetry ─────────────────────────────────────────────────────────────────
+no_telemetry     = false    # true → disable all anonymous telemetry
+share_telemetry  = false    # true → opt-in to Tier 2 hourly aggregate stats
+
+# ── Mode Profiles ─────────────────────────────────────────────────────────────
+[dev]
+segment_size      = dev
+buffer_pool_size  = 512
+cache_size        = 256
+index_sort_buf_mb = 16
+load_workers      = 1
+wal_fsync_ms      = 0
+
+[prod]
+segment_size      = large
+buffer_pool_size  = 50000
+cache_size        = 100000
+index_sort_buf_mb = 256
+index_merge_width = 32
+load_workers      = 0
+wal_fsync_ms      = 200
+```
+
+---
+
+## Mode Profiles
+
+You can overlay predefined parameter profiles using `--mode <name>`:
+
+```bash
+# Start REPL with dev profile (small buffers, fast startup)
+vyanadb --data-dir ./mydb --mode dev
+
+# Start TCP server with production profile
+vyanadb --data-dir ./mydb --server --mode prod
+```
+
+| Setting | `dev` Profile | `prod` Profile (Default) |
+|---|---|---|
+| `segment_size` | `dev` (32 MB) | `large` (512 MB) |
+| `buffer_pool_size` | 512 pages (~4 MB) | 50,000 pages (~390 MB) |
+| `cache_size` | 256 entries | 100,000 entries |
+| `index_sort_buf_mb`| 16 MB | 256 MB |
+| `index_merge_width`| 32 | 32 |
+| `load_workers` | 1 worker | 0 (Auto: CPU cores / 2) |
+| `wal_fsync_ms` | 0 (disabled) | 200 ms |

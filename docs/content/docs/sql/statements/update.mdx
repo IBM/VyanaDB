@@ -1,0 +1,91 @@
+---
+title: UPDATE
+description: Modify column values in existing rows with arithmetic expressions, WHERE filters, and constraint verification.
+sidebarTitle: UPDATE
+---
+
+# UPDATE
+
+Modifies existing records in a table that satisfy a specified `WHERE` condition. VyanaDB supports arithmetic expressions on the right-hand side of assignments and enforces all column and table constraints.
+
+---
+
+## Syntax
+
+```sql
+UPDATE [schema.]table_name
+SET column_name = expression [, column_name = expression ...]
+[WHERE condition];
+```
+
+---
+
+## Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| `schema.table_name` | Identifier | Target table to update |
+| `column_name` | Identifier | Target column to receive new value |
+| `expression` | Expression | New value, literal, column reference, or arithmetic operation |
+| `condition` | Expression | Boolean predicate determining which rows are modified. If omitted, all rows are updated |
+
+---
+
+## Basic Updates
+
+```sql
+-- Update single column
+UPDATE users
+SET email = 'new_email@example.com'
+WHERE id = 42;
+
+-- Update multiple columns
+UPDATE users
+SET status = 'VERIFIED', updated_at = 1718000000
+WHERE id = 42;
+```
+
+---
+
+## Arithmetic in UPDATE SET
+
+VyanaDB supports rich arithmetic expressions on the right-hand side of the `SET` clause:
+
+```sql
+-- Increment numeric balance
+UPDATE accounts
+SET balance = balance + 250.00
+WHERE account_id = 'ACC-1002';
+
+-- Apply discount calculation
+UPDATE products
+SET price = price * 0.90
+WHERE category = 'Clearance';
+
+-- Multi-column arithmetic
+UPDATE inventory
+SET units_available = units_available - 5,
+    units_reserved = units_reserved + 5
+WHERE sku = 'KEY-8821';
+```
+
+---
+
+## Storage & Slotted Page Lifecycle
+
+VyanaDB utilizes a slotted page architecture with copy-on-write semantics for updates:
+
+1. **Tombstoning**: The existing record slot is marked as tombstoned.
+2. **Appended Update**: The modified record is written to the latest active segment page.
+3. **Index Synchronization**: Associated B+ tree indexes are updated to reference the new page and slot location.
+4. **Physical Compaction**: Run [`VACUUM`](/docs/sql/statements/vacuum) periodically on tables with heavy update frequencies to physically reclaim space from old slots.
+
+---
+
+## Constraint Verification
+
+When executing an `UPDATE`, VyanaDB re-validates:
+- **`CHECK` Constraints**: Updated values must continue to satisfy all table `CHECK` expressions.
+- **`NOT NULL`**: Columns defined as `NOT NULL` cannot be assigned `NULL`.
+- **`UNIQUE` & `PRIMARY KEY`**: Modifications to unique columns are checked against existing rows to prevent duplicate collisions.
+- **`FOREIGN KEY`**: Updating foreign key columns ensures the target parent key exists.

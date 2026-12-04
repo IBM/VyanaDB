@@ -1,0 +1,84 @@
+---
+title: Scalar & Conditional Expressions
+description: Scalar operators, conditional CASE WHEN expressions, and arithmetic evaluations in VyanaDB.
+sidebarTitle: Scalar
+---
+
+# Scalar & Conditional Expressions
+
+VyanaDB supports scalar expressions, recursive arithmetic evaluation, null propagation, and both searched and simple forms of `CASE` expressions.
+
+---
+
+## Arithmetic Operators
+
+VyanaDB supports arithmetic expressions across integers, floating point numbers, and numerics:
+
+| Operator | Operation | Example |
+|---|---|---|
+| `+` | Addition | `SELECT price + shipping FROM orders;` |
+| `-` | Subtraction | `SELECT total - discount FROM invoices;` |
+| `*` | Multiplication | `SELECT qty * rate FROM timesheets;` |
+| `/` | Division | `SELECT score / 100.0 FROM tests;` |
+
+### Operator Precedence
+Multiplication and division take precedence over addition and subtraction. Parentheses `(...)` override default precedence:
+
+```sql
+SELECT (base_salary + bonus) * tax_multiplier FROM payroll;
+```
+
+### NULL Propagation
+In arithmetic calculations, if any operand is `NULL`, the resulting value evaluates to `NULL`.
+
+---
+
+## CASE Conditional Expressions
+
+VyanaDB supports two forms of `CASE` expressions:
+
+### 1. Searched CASE
+
+Evaluates a series of boolean conditions sequentially:
+
+```sql
+SELECT id, name, score,
+    CASE
+        WHEN score >= 90 THEN 'A'
+        WHEN score >= 80 THEN 'B'
+        WHEN score >= 70 THEN 'C'
+        ELSE 'F'
+    END AS grade
+FROM student_scores;
+```
+
+### 2. Simple CASE
+
+Compares an expression against distinct value options:
+
+```sql
+SELECT order_id, status,
+    CASE status
+        WHEN 'P' THEN 'Pending'
+        WHEN 'C' THEN 'Completed'
+        WHEN 'F' THEN 'Failed'
+        ELSE 'Unknown'
+    END AS status_label
+FROM orders;
+```
+
+---
+
+## Expressions in WHERE & DML
+
+Scalar and conditional expressions can be used anywhere an expression is expected:
+
+```sql
+-- Arithmetic in WHERE clause
+SELECT * FROM inventory WHERE qty * unit_cost > 5000;
+
+-- Arithmetic in UPDATE SET
+UPDATE bank_accounts
+SET balance = balance + 150.00
+WHERE account_id = 'ACC-99';
+```

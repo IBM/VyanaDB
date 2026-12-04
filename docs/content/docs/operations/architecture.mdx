@@ -1,0 +1,105 @@
+---
+title: System Architecture
+description: Internal design, query lifecycle, transaction management, buffer pool, and storage engine in VyanaDB.
+---
+
+VyanaDB is engineered in pure Rust with an emphasis on high concurrency, predictable latency, and zero-dependency deployments.
+
+## High-Level Architecture Diagram
+
+```mermaid
+flowchart TD
+    %% ── Theme Palette matching vyanadb-docs (Vibrant & High Contrast) ──
+    classDef client fill:#e0f2fe,stroke:#0284c7,stroke-width:2px,color:#0369a1;
+    classDef sql fill:#cffafe,stroke:#0891b2,stroke-width:2px,color:#155e75;
+    classDef parser fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#5b21b6;
+    classDef executor fill:#f3e8ff,stroke:#9333ea,stroke-width:2px,color:#6b21a8;
+    classDef ddl fill:#ccfbf1,stroke:#0d9488,stroke-width:2px,color:#115e59;
+    classDef dml fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46;
+    classDef auth fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#92400e;
+    classDef catalog fill:#ffedd5,stroke:#ea580c,stroke-width:2px,color:#9a3412;
+    classDef txn fill:#fae8ff,stroke:#c026d3,stroke-width:2px,color:#86198f;
+    classDef buffer fill:#e0f7fa,stroke:#00acc1,stroke-width:2px,color:#006064;
+    classDef index fill:#e0e7ff,stroke:#4f46e5,stroke-width:2px,color:#3730a3;
+    classDef storage fill:#ffe4e6,stroke:#e11d48,stroke-width:2px,color:#9f1239;
+
+    CLIENT["Client (CLI · TCP wire · file script · JDBC · Web UI)"]:::client
+    SQL["SQL Interface Layer<br/>REPL · --query · --file · TCP server<br/>Web UI · MCP Server"]:::sql
+    PARSER["Query Parser<br/>Regex-based · strips comments · splits statements"]:::parser
+    EXECUTOR["Query Executor<br/>current_schema · qualified_table() · dispatch DDL/DML"]:::executor
+    DDL["DDL Subsystem<br/>Tables · Indexes<br/>Page Rewriter"]:::ddl
+    DML["DML Pipeline<br/>SELECT · JOIN · UNION · CTE<br/>Subquery · Fastpath<br/>INSERT · UPDATE · DELETE · VACUUM"]:::dml
+    AUTH["Auth & Ingest<br/>RBAC · roles · row policies · LOAD DATA INFILE"]:::auth
+    CATALOG["Catalog Store<br/>schema.table key · schemas[] · atomic metadata save"]:::catalog
+    TXN["Transaction Manager<br/>TxnManager · WAL BEGIN/COMMIT/ROLLBACK · undo log"]:::txn
+    BUFFER["Buffer Pool<br/>LRU eviction · pin/unpin · prefetch"]:::buffer
+    INDEX["Index Subsystem & Backup<br/>B+ Tree build/update · index page pruning<br/>Segment snapshots · catalog backup"]:::index
+    STORAGE["Segment Storage & Durability<br/>Slotted Pages · Write-Ahead Log · Remote Storage"]:::storage
+
+    CLIENT --> SQL
+    SQL --> PARSER
+    PARSER --> EXECUTOR
+    EXECUTOR -->|DDL| DDL
+    EXECUTOR -->|"DML / Query"| DML
+    DDL --> AUTH
+    DML --> AUTH
+    AUTH --> CATALOG
+    CATALOG --> TXN
+    TXN --> BUFFER
+    BUFFER --> INDEX
+    INDEX --> STORAGE
+```
+---
+
+## Core Engine Components
+
+### 1. SQL Interface & Wire Layer
+- **TCP Server**: Pure multi-threaded daemon where every TCP connection is handled by a worker thread. The engine mutex is held per-statement rather than per-connection.
+- **Line-Delimited Wire Protocol**: Statements end with `;`, responses stream as newline-separated JSON objects.
+- **Embedded Web UI**: Built-in HTTP server serving a Leptos/WASM browser SQL shell and REST/Swagger API.
+- **MCP Server**: Integrated Model Context Protocol endpoint for AI/LLM integrations.
+
+### 2. Query Parser & AST
+- Splits batch scripts on `;` while respecting quotes, string literals, and comment blocks (`--`, `/* */`).
+- Parses statements into strongly typed Abstract Syntax Tree (AST) representations.
+
+### 3. Execution Engine
+- **Schema Resolution**: Unqualified table names are resolved via `qualified_table()` against `current_schema` (defaults to `public`).
+- **DDL Dispatch**: Handles table creation, dropping, alteration, constraints, data types, and index rebuilds.
+- **DML Pipeline**: Executes all data operations including `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `VACUUM`, `JOIN`, `UNION`, `WITH` CTEs, subqueries, and fast-path `COUNT(*) GROUP BY`.
+
+### 4. Auth & Access Control
+- Role-based access control — users, roles, table/column/row-level privileges.
+- Privilege checks run at query execution time; restricted columns are redacted and row policies are appended as `WHERE` predicates.
+
+### 5. Ingest Subsystem
+- Handles `LOAD DATA INFILE` for parallel bulk ingestion of CSV, JSON, and JSONL files.
+
+### 6. Catalog Store
+- Stores schema definitions, table metadata, column types, indexes, and constraints.
+- Persisted atomically via write-then-rename (`catalog.json.tmp` → `catalog.json`).
+
+### 7. Transaction Manager
+- Coordinates `BEGIN` / `COMMIT` / `ROLLBACK` against the Write-Ahead Log.
+- Maintains a per-transaction index undo log; `ROLLBACK` reverses both page writes and index insertions.
+- Implicit auto-commit wraps every standalone DML statement.
+
+### 8. Buffer Pool & Page Cache
+- **LRU Buffer Pool**: Memory-cached 8 KB slotted pages with pin/unpin semantics and background prefetch.
+- **Thread-Safe**: Shared cache pool across concurrent worker threads.
+
+### 9. Index Subsystem
+- Constructs B+ tree indexes on table creation or `CREATE INDEX`.
+- Maintains indexes automatically on every `INSERT`, `UPDATE`, and `DELETE`.
+- Resolves equality (`=`), range (`<`, `>`, `<=`, `>=`), `BETWEEN`, and `IN` predicates directly to matching page IDs, avoiding full scans.
+
+### 10. Backup & Restore
+- Captures point-in-time segment snapshots and atomic catalog backups for restore operations.
+
+### 11. Storage Layer & Durability
+- **Slotted Pages**: Fixed 8 KB pages with header metadata and variable-length record slots.
+- **Segment Allocator**: Append-only segments sized by profile (`dev`: 32 MB, `medium`: 128 MB, `large`: 512 MB).
+- **WAL**: Binary log records flushed on a configurable `fsync` interval with auto-checkpoint.
+- **Index Files**: On-disk B+ tree index persistence.
+- **Remote S3 / Cloud Storage**: AWS Signature V4 REST layer against S3-compatible endpoints without external SDK.
+

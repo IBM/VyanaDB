@@ -1,84 +1,52 @@
-## Contributing In General
-Our project welcomes external contributions. If you have an itch, please feel
-free to scratch it.
+# Contributing to VyanaDB
 
-To contribute code or documentation, please submit a **FIXME** [pull request](https://github.com/ibm/repo-template/pulls).
+Thank you for your interest in contributing to VyanaDB! 🎉  
+We welcome contributions of all kinds — bug reports, feature ideas, documentation improvements, and code.
 
-A good way to familiarize yourself with the codebase and contribution process is
-to look for and tackle low-hanging fruit in the **FIXME** [issue tracker](https://github.com/ibm/repo-template/issues).
-Before embarking on a more ambitious contribution, please quickly [get in touch](#communication) with us.
+Please take a moment to read this guide before you start so we can keep things smooth for everyone.
 
-**Note: We appreciate your effort, and want to avoid a situation where a contribution
-requires extensive rework (by you or by us), sits in backlog for a long time, or
-cannot be accepted at all!**
+> This project follows the [Contributor Covenant Code of Conduct](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).  
+> By participating you agree to abide by its terms.
 
-### Proposing new features
+---
 
-If you would like to implement a new feature, please **FIXME** [raise an issue](https://github.com/ibm/repo-template/issues)
-before sending a pull request so the feature can be discussed. This is to avoid
-you wasting your valuable time working on a feature that the project developers
-are not interested in accepting into the code base.
+## Ways to Contribute
 
-### Fixing bugs
+### 🐛 Report a Bug
+Open a [GitHub Issue](../../issues/new?template=bug_report.md) and include:
+- A clear, descriptive title
+- Steps to reproduce the problem
+- Expected vs. actual behaviour
+- VyanaDB version (`vyanadb --version`) and OS / architecture
 
-If you would like to fix a bug, please **FIXME** [raise an issue](https://github.com/ibm/repo-template/issues) before sending a
-pull request so it can be tracked.
+### 💡 Request a Feature
+Open a [GitHub Issue](../../issues/new?template=feature_request.md) with:
+- A description of the problem you are trying to solve
+- Your proposed solution or behaviour
+- Any alternatives you have considered
 
-### Merge approval
+> Please search existing issues first to avoid duplicates.
 
-The project maintainers use LGTM (Looks Good To Me) in comments on the code
-review to indicate acceptance. A change requires LGTMs from two of the
-maintainers of each component affected.
+### 📖 Improve Documentation
+Spotted a typo, unclear explanation, or missing example in `README.md` or any other doc?  
+Open an issue or submit a pull request directly — documentation fixes are always welcome.
 
-For a list of the maintainers, see the [MAINTAINERS.md](MAINTAINERS.md) page.
+### 🔧 Contribute Code
+1. Fork the repository and create a branch from `main`.
+2. Make your changes, ensuring existing tests still pass.
+3. Open a pull request with a clear description of what you changed and why.
 
-## Legal
+---
 
-Each source file must include a license header for the Apache
-Software License 2.0. Using the SPDX format is the simplest approach.
-e.g.
+## Reporting Security Vulnerabilities
 
-```
-/*
-Copyright <holder> All Rights Reserved.
+**Please do NOT open a public GitHub Issue for security vulnerabilities.**
 
-SPDX-License-Identifier: Apache-2.0
-*/
-```
+Report security issues privately by opening a [GitHub Security Advisory](../../security/advisories/new) — do not use a public issue.
+We will acknowledge your report within 72 hours and work with you on a coordinated disclosure.
 
-We have tried to make it as easy as possible to make contributions. This
-applies to how we handle the legal aspects of contribution. We use the
-same approach - the [Developer's Certificate of Origin 1.1 (DCO)](https://github.com/hyperledger/fabric/blob/master/docs/source/DCO1.1.txt) - that the Linux® Kernel [community](https://elinux.org/Developer_Certificate_Of_Origin)
-uses to manage code contributions.
+---
 
-We simply ask that when submitting a patch for review, the developer
-must include a sign-off statement in the commit message.
+## License
 
-Here is an example Signed-off-by line, which indicates that the
-submitter accepts the DCO:
-
-```
-Signed-off-by: John Doe <john.doe@example.com>
-```
-
-You can include this automatically when you commit a change to your
-local git repository using the following command:
-
-```
-git commit -s
-```
-
-## Communication
-**FIXME** Please feel free to connect with us on our [Slack channel](link).
-
-## Setup
-**FIXME** Please add any special setup instructions for your project to help the developer
-become productive quickly.
-
-## Testing
-**FIXME** Please provide information that helps the developer test any changes they make
-before submitting.
-
-## Coding style guidelines
-**FIXME** Optional, but recommended: please share any specific style guidelines you might
-have for your project.
+By contributing to VyanaDB you agree that your contributions will be licensed under the [MIT License](LICENSE) that covers this project.

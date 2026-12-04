@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 420" width="420" height="420" fill="none">
+<defs>
+<!-- Left Hexagon Gradient (Magenta-Purple to Royal Cobalt Blue) -->
+<linearGradient id="vyanaLeftGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0%" stop-color="#B038DF" />
+<stop offset="45%" stop-color="#6D28D9" />
+<stop offset="100%" stop-color="#2563EB" />
+</linearGradient>
+<!-- Right Hexagon Gradient (Electric Cyan to Seafoam Emerald Mint) -->
+<linearGradient id="vyanaRightGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0%" stop-color="#00C8F5" />
+<stop offset="50%" stop-color="#00B4D8" />
+<stop offset="100%" stop-color="#00D5A0" />
+</linearGradient>
+<!-- Clean clip for lower half to bring Left Hexagon in front at bottom junction -->
+<clipPath id="vyanaLowerHalfClip">
+<rect x="0" y="210.00" width="1000" height="1000" />
+</clipPath>
+</defs>
+<!-- VyanaDB Interlocking Chain Icon -->
+<g id="vyana-icon">
+<!-- 1. Left Hexagon (Full continuous unbroken loop) -->
+<path
+      d="M 153.40 114.42 Q 167.00 106.00 180.60 114.42 L 237.40 149.58 Q 251.00 158.00 251.00 174.00 L 251.00 246.00 Q 251.00 262.00 237.40 270.42 L 180.60 305.58 Q 167.00 314.00 153.40 305.58 L 96.60 270.42 Q 83.00 262.00 83.00 246.00 L 83.00 174.00 Q 83.00 158.00 96.60 149.58 Z"
+      stroke="url(#vyanaLeftGrad)"
+      stroke-width="32"
+      stroke-linejoin="round"
+    />
+<!-- 2. Right Hexagon (Full continuous unbroken loop - passes over Left at top junction) -->
+<path
+      d="M 239.40 114.42 Q 253.00 106.00 266.60 114.42 L 323.40 149.58 Q 337.00 158.00 337.00 174.00 L 337.00 246.00 Q 337.00 262.00 323.40 270.42 L 266.60 305.58 Q 253.00 314.00 239.40 305.58 L 182.60 270.42 Q 169.00 262.00 169.00 246.00 L 169.00 174.00 Q 169.00 158.00 182.60 149.58 Z"
+      stroke="url(#vyanaRightGrad)"
+      stroke-width="32"
+      stroke-linejoin="round"
+    />
+<!-- 3. Left Hexagon Lower Half (Full identical path - seamlessly brings Left over Right at bottom junction with ZERO gaps) -->
+<path
+      d="M 153.40 114.42 Q 167.00 106.00 180.60 114.42 L 237.40 149.58 Q 251.00 158.00 251.00 174.00 L 251.00 246.00 Q 251.00 262.00 237.40 270.42 L 180.60 305.58 Q 167.00 314.00 153.40 305.58 L 96.60 270.42 Q 83.00 262.00 83.00 246.00 L 83.00 174.00 Q 83.00 158.00 96.60 149.58 Z"
+      stroke="url(#vyanaLeftGrad)"
+      stroke-width="32"
+      stroke-linejoin="round"
+      clip-path="url(#vyanaLowerHalfClip)"
+    />
+</g>
+</svg>

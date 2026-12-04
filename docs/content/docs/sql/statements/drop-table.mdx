@@ -1,0 +1,51 @@
+---
+title: DROP TABLE
+description: Permanently remove tables and associated indexes from the database.
+sidebarTitle: DROP TABLE
+---
+
+# DROP TABLE
+
+Removes a table definition and all its data from the database. Dropping a table also removes any secondary indexes defined on it and purges cached pages from memory.
+
+---
+
+## Syntax
+
+```sql
+DROP TABLE [IF EXISTS] [schema.]table_name [CASCADE];
+```
+
+---
+
+## Parameters
+
+| Parameter | Description |
+|---|---|
+| `IF EXISTS` | Suppresses errors if the target table does not exist |
+| `schema.table_name` | Name of the table to remove |
+| `CASCADE` | Automatically drops dependent foreign keys and referencing constraints |
+
+---
+
+## Examples
+
+```sql
+-- Drop table
+DROP TABLE legacy_users;
+
+-- Drop table with existence check
+DROP TABLE IF EXISTS staging_import;
+
+-- Drop schema-qualified table
+DROP TABLE analytics.raw_logs CASCADE;
+```
+
+---
+
+## Engine Behavior
+
+When executing `DROP TABLE`:
+1. **Catalog Update**: The table entry is removed from `catalog.json` using atomic write-then-rename.
+2. **Index Removal**: Associated `.idx` files for all indexes on the table are unlinked from disk.
+3. **Buffer Pool Eviction**: Any active pages belonging to the table are unpinned and evicted from the LRU buffer pool.

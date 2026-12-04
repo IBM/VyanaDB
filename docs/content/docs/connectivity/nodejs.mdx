@@ -1,0 +1,127 @@
+---
+title: Node.js & TypeScript
+description: Connect to VyanaDB from Node.js and TypeScript via TCP socket streaming or HTTP REST endpoints.
+sidebarTitle: Node.js / TypeScript
+---
+
+# Node.js & TypeScript Client
+
+Connect to VyanaDB from Node.js or TypeScript applications using either the raw TCP socket protocol or the embedded HTTP REST API.
+
+---
+
+## 1. TCP Socket Client
+
+VyanaDB's wire protocol uses a standard line-delimited stream. Below is a complete, production-ready async client using Node's built-in `net` module.
+
+### Client Implementation
+
+```typescript
+import * as net from 'net';
+
+export interface VyanaResponse {
+  success: boolean;
+  message: string;
+  rows_affected: number;
+  columns?: string[];
+  rows?: any[][];
+}
+
+export class VyanaClient {
+  private socket: net.Socket;
+  private host: string;
+  private port: number;
+
+  constructor(host = '127.0.0.1', port = 8926) {
+    this.host = host;
+    this.port = port;
+    this.socket = new net.Socket();
+  }
+
+  async execute(sql: string): Promise<VyanaResponse> {
+    return new Promise((resolve, reject) => {
+      let buffer = '';
+      let handshakeReceived = false;
+
+      const client = net.createConnection({ host: this.host, port: this.port }, () => {
+        // Connected
+      });
+
+      client.on('data', (chunk) => {
+        buffer += chunk.toString('utf-8');
+
+        // First line from server is handshake: VYANADB/1 OK <database>\n
+        if (!handshakeReceived && buffer.includes('\n')) {
+          const lines = buffer.split('\n');
+          handshakeReceived = true;
+          buffer = lines.slice(1).join('\n');
+
+          // Send statement terminated by semicolon and newline
+          const formattedSql = sql.trim().replace(/;?$/, ';\n');
+          client.write(formattedSql);
+          return;
+        }
+
+        // Second line is JSON response
+        if (handshakeReceived && buffer.includes('\n')) {
+          const responseLine = buffer.trim();
+          client.write('QUIT\n');
+          client.end();
+
+          try {
+            const parsed = JSON.parse(responseLine);
+            resolve(parsed);
+          } catch (err) {
+            reject(new Error(`Failed to parse response: ${responseLine}`));
+          }
+        }
+      });
+
+      client.on('error', (err) => {
+        reject(err);
+      });
+    });
+  }
+}
+```
+
+### Usage Example
+
+```typescript
+const db = new VyanaClient('127.0.0.1', 8926);
+
+async function main() {
+  // Create table
+  await db.execute('CREATE TABLE IF NOT EXISTS docs (id SERIAL PRIMARY KEY, title TEXT, vec VECTOR(4));');
+
+  // Insert vector
+  await db.execute("INSERT INTO docs (title, vec) VALUES ('Search Paper', '[0.11, 0.45, 0.78, 0.12]');");
+
+  // Query vector
+  const result = await db.execute("SELECT id, title, vec <=> '[0.10, 0.40, 0.80, 0.10]' AS dist FROM docs ORDER BY dist ASC LIMIT 3;");
+  console.log('Query result:', result);
+}
+
+main().catch(console.error);
+```
+
+---
+
+## 2. HTTP REST Client (fetch)
+
+When the Web UI is enabled (`web_ui = true` on port `8081`), query directly using `fetch`:
+
+```typescript
+async function queryRest(sql: string) {
+  const res = await fetch('http://127.0.0.1:8081/api/v1/execute', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sql }),
+  });
+  return await res.json();
+}
+
+// Example
+const tables = await queryRest('SHOW TABLES;');
+console.log('Tables:', tables);
+```

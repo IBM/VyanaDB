@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>VyanaDB Docs</title>
+    <script>
+      // GitHub Pages SPA redirect trick.
+      // When GitHub Pages serves this 404.html for a deep-link URL, we encode
+      // the full path/query/hash into sessionStorage and then redirect to the
+      // root so the main index.html (and React Router) can restore it.
+      (function () {
+        var l = window.location;
+        // The number of path segments to keep as the "root" equals the repo
+        // depth on GitHub Pages: /Patronus/vyanadb-docs  → 2 segments.
+        var segmentsToKeep = 2;
+        var pathSegments = l.pathname.split('/').slice(0, segmentsToKeep + 1).join('/');
+        sessionStorage.setItem(
+          'spa_redirect',
+          JSON.stringify({
+            path: l.pathname.slice(pathSegments.length) || '/',
+            query: l.search,
+            hash: l.hash,
+          })
+        );
+        l.replace(pathSegments + '/?p=1');
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

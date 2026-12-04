@@ -1,0 +1,83 @@
+---
+title: Aggregate Functions
+description: Standard and optimized aggregate functions for summary calculations and grouped analysis.
+sidebarTitle: Aggregate
+---
+
+# Aggregate Functions
+
+Aggregate functions compute a single summary value across a set of input rows. VyanaDB supports whole-table aggregations, grouped aggregations (`GROUP BY`), and expression evaluation inside aggregate arguments.
+
+---
+
+## Function Reference
+
+| Function | Argument | Return Type | Description |
+|---|---|---|---|
+| `COUNT(*)` | None | `BIGINT` | Total number of rows matching the query |
+| `COUNT(column)` | Column | `BIGINT` | Total number of non-null values in the column |
+| `COUNT(DISTINCT column)` | Column | `BIGINT` | Number of distinct non-null values in the column |
+| `SUM(expression)` | Numeric expression | `DOUBLE` / `BIGINT` | Sum of all values in the expression |
+| `AVG(expression)` | Numeric expression | `DOUBLE` | Arithmetic mean of all values in the expression |
+| `MIN(expression)` | Any comparable | Same as argument | Minimum value across rows |
+| `MAX(expression)` | Any comparable | Same as argument | Maximum value across rows |
+
+---
+
+## Examples
+
+### Whole-Table Aggregations
+
+```sql
+SELECT
+    COUNT(*) AS total_transactions,
+    SUM(amount) AS gross_sales,
+    AVG(amount) AS average_ticket,
+    MIN(amount) AS smallest_sale,
+    MAX(amount) AS largest_sale
+FROM sales;
+```
+
+### Counting Distinct Values
+
+```sql
+SELECT COUNT(DISTINCT customer_id) AS unique_customers
+FROM orders;
+```
+
+### Arithmetic Inside Aggregate Arguments
+
+VyanaDB allows arithmetic expressions directly within aggregate parameters:
+
+```sql
+-- Compute total inventory valuation
+SELECT SUM(units_in_stock * unit_price) AS inventory_value
+FROM products;
+
+-- Average discounted price
+SELECT AVG(price * 0.85) AS average_sale_price
+FROM catalog_items;
+```
+
+---
+
+## Grouped Aggregations (`GROUP BY` & `HAVING`)
+
+```sql
+SELECT
+    department_id,
+    COUNT(*) AS headcount,
+    AVG(salary) AS avg_salary
+FROM employees
+GROUP BY department_id
+HAVING COUNT(*) > 10
+ORDER BY avg_salary DESC;
+```
+
+---
+
+## Fast-Path Optimizations
+
+VyanaDB incorporates internal acceleration for common aggregate workloads:
+- **`try_cnt_group_by`**: Queries executing `COUNT(*) GROUP BY` can resolve counts from slotted `.cnt` sidecar metadata without scanning underlying record data pages.
+- **Parallel Scanning**: Aggregates across large segment files utilize multi-threaded scanning via Rayon.

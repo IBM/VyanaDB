@@ -1,0 +1,60 @@
+---
+title: Backup & Restore
+description: WAL-backed checkpointing, point-in-time segment snapshots, and atomic catalog backups.
+---
+
+VyanaDB provides durable persistence through Write-Ahead Log (WAL) checkpointing, segment-based data file structures, and atomic catalog updates.
+
+## Backup Architecture
+
+VyanaDB's database state is contained within its data directory:
+
+```
+<data-dir>/
+├── catalog.json       # Schemas, tables, columns, indexes, users, and RBAC policies
+├── vyanadb.config     # Instance configuration
+├── segments/          # Slotted page segment files
+│   ├── seg_00000.db
+│   └── ...
+├── wal/               # Write-Ahead Log journal files
+└── indexes/           # B+ Tree index structures
+```
+
+---
+
+## Performing a Consistent Backup
+
+### 1. Flush & Snapshot Local Storage
+
+To create a consistent point-in-time backup:
+
+1. **Flush Checkpoint**: Allow existing transactions to commit and WAL auto-checkpoint to sync buffered pages.
+2. **Snapshot Directory**: Copy or archive the `<data-dir>`:
+   ```bash
+   # Archive database files
+   tar -czvf vyanadb_backup_$(date +%Y%m%d_%H%M%S).tar.gz -C ./data .
+   ```
+
+### 2. S3 / IBM COS Remote Backups
+
+When using the S3 storage backend (`--storage s3`), data segments are stored remotely in your COS/S3 bucket. To back up:
+- Enable bucket versioning or lifecycle replication on the target object storage bucket.
+- Take periodic snapshots of the local metadata directory containing `catalog.json` and `vyanadb.config`.
+
+---
+
+## Restore Procedures
+
+### Restoring from a Snapshot
+
+1. Stop the running `vyanadb` server process.
+2. Restore or extract your backup snapshot into the target data directory:
+   ```bash
+   mkdir -p ./data_restored
+   tar -xzvf vyanadb_backup_20260101_120000.tar.gz -C ./data_restored
+   ```
+3. Start `vyanadb` pointing to the restored data directory:
+   ```bash
+   vyanadb --data-dir ./data_restored --server
+   ```
+4. VyanaDB will automatically inspect `catalog.json`, verify segment integrity, replay any pending WAL log records, and resume normal operations.

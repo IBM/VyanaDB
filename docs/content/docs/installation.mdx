@@ -1,0 +1,70 @@
+---
+title: Installation
+description: Install VyanaDB on Linux, macOS, or Windows from pre-built binaries, cross-compilation scripts, or Docker/Podman.
+---
+
+## Pre-built Binaries
+
+Pre-built standalone binaries are attached to each [GitHub release](https://github.com/ibm/vyanadb/releases). Download the archive for your platform, extract it, and run the binary directly — no runtime dependencies required.
+
+### Download & Run (Linux AMD64 example)
+
+```bash
+# Download binary
+curl -LO https://github.com/ibm/vyanadb/releases/latest/download/vyanadb-linux-amd64
+
+# Make executable
+chmod +x vyanadb-linux-amd64
+
+# Run interactive REPL
+./vyanadb-linux-amd64 --data-dir ./mydb
+```
+
+For all platforms, grab the latest release archive from **[github.com/ibm/vyanadb/releases](https://github.com/ibm/vyanadb/releases)**.
+
+### Available Targets
+
+| File | Platform | Toolchain |
+|---|---|---|
+| `vyanadb-linux-amd64` | Linux x86_64 | Statically linked with musl |
+| `vyanadb-linux-arm64` | Linux ARM64 (aarch64) | Statically linked with musl |
+| `vyanadb-macos-arm64` | macOS Apple Silicon (M1/M2/M3/M4) | Native Mach-O |
+| `vyanadb-macos-amd64` | macOS Intel | Native Mach-O |
+| `vyanadb-windows-amd64.exe` | Windows x86_64 | GNU (`x86_64-pc-windows-gnu`) |
+| `vyanadb-windows-arm64.exe` | Windows ARM64 | MSVC (`aarch64-pc-windows-msvc`) |
+
+> **Note:** The interactive REPL requires a Unix-like terminal on Linux and macOS. On Windows, run `vyanadb-windows-amd64.exe` from PowerShell or Windows Terminal.
+
+---
+
+## Docker / Podman
+
+Pull and run the latest image. The container runs as a non-root user (`vyana`, UID 1001) on a minimal `debian:bookworm-slim` base.
+
+```bash
+podman run -d \
+  --name vyanadb \
+  -p 8926:8926 \
+  -v /your/data/dir:/home/vyana/data:Z \
+  -e VYANADB_HOST=0.0.0.0 \
+  <your-registry>/vyanadb:<version>
+
+# docker works the same way:
+docker run -d \
+  --name vyanadb \
+  -p 8926:8926 \
+  -v /your/data/dir:/home/vyana/data:Z \
+  -e VYANADB_HOST=0.0.0.0 \
+  <your-registry>/vyanadb:<version>
+```
+
+### Environment Variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `VYANADB_DATA_DIR` | `/home/vyana/data` | Data directory inside container |
+| `VYANADB_HOST` | `0.0.0.0` | Bind address for TCP server |
+| `VYANADB_PORT` | `8926` | TCP port |
+| `VYANADB_DATABASE` | `vyanadb` | Logical database name in greeting |
+| `VYANADB_SEGMENT_SIZE` | `dev` | Segment size preset (`dev` / `medium` / `large`) |
+

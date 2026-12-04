@@ -1,0 +1,269 @@
+---
+title: MCP Server (AI & LLM Integration)
+description: Model Context Protocol HTTP server for Claude Desktop, Claude Code, Cursor, Windsurf, and autonomous AI agents.
+sidebarTitle: MCP Server
+---
+
+# MCP Server (Model Context Protocol)
+
+VyanaDB includes a built-in [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server based on streamable HTTP. This enables AI assistants—such as **Claude Code**, **Claude Desktop**, **Cursor**, **Windsurf**, and custom LLM agents—to introspect schemas, analyze query plans, and query databases through standardized JSON-RPC tool calls.
+
+---
+
+## Architecture & Configuration
+
+The MCP server runs as a background service alongside VyanaDB's engine without external proxies.
+
+### Enabling the MCP Server
+
+Enable the service in `<data-dir>/vyanadb.config`:
+
+```ini
+[server]
+mcp      = true
+mcp_port = 8080         # Default HTTP endpoint port
+```
+
+When started, the MCP endpoint is available at:
+
+```text
+http://127.0.0.1:8080/vyana_mcp
+```
+
+---
+
+## Available MCP Tools
+
+VyanaDB exposes five specialized tools through the MCP registry:
+
+### 1. `execute_sql`
+Executes any SQL query or DDL/DML statement against the database and returns structured JSON rows.
+
+**Parameters:**
+- `sql` (*string*, required): The SQL query or statement to execute.
+
+**JSON-RPC Request Example:**
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "execute_sql",
+    "arguments": {
+      "sql": "SELECT id, name, email FROM users WHERE id <= 5;"
+    }
+  }
+}
+```
+
+**Response Example:**
+```json
+{
+  "success": true,
+  "message": "Query executed successfully.",
+  "rows_affected": 2,
+  "rows": [
+    { "id": "1", "name": "Alice", "email": "alice@example.com" },
+    { "id": "2", "name": "Bob", "email": "bob@example.com" }
+  ]
+}
+```
+
+---
+
+### 2. `list_tables`
+Retrieves a complete list of all user-defined tables in the current catalog.
+
+**Parameters:** None.
+
+**Response Example:**
+```json
+{
+  "tables": ["users", "orders", "order_items", "document_embeddings"]
+}
+```
+
+---
+
+### 3. `describe_table`
+Returns deep schema metadata for a specified table, including column names, data types, nullability, primary key constraints, and secondary B+ Tree indexes.
+
+**Parameters:**
+- `table` (*string*, required): Name of the table (optionally schema-qualified: `schema.table`).
+
+**Response Example:**
+```json
+{
+  "table": "document_embeddings",
+  "columns": [
+    { "name": "id", "data_type": "BIGINT", "nullable": false, "primary_key": true },
+    { "name": "title", "data_type": "TEXT", "nullable": false, "primary_key": false },
+    { "name": "embedding", "data_type": "VECTOR(1536)", "nullable": false, "primary_key": false }
+  ],
+  "primary_key": ["id"],
+  "indexes": [
+    { "name": "idx_doc_title", "columns": ["title"], "is_unique": false }
+  ]
+}
+```
+
+---
+
+### 4. `get_stats`
+Returns runtime storage metrics, active data directory, and engine version.
+
+**Parameters:** None.
+
+**Response Example:**
+```json
+{
+  "data_dir": "/var/lib/vyanadb/data",
+  "version": "0.1.0"
+}
+```
+
+---
+
+### 5. `list_system_info`
+Lists schema definitions for system catalog security views:
+- `vy_user` — User accounts, superuser flags, login permissions
+- `vy_roles` — Role definitions
+- `vy_auth_members` — User-to-role assignments
+- `vy_privileges` — Resource privilege grants
+- `vy_row_policies` — Row-level security filters
+
+Use `execute_sql` to query these views directly.
+
+---
+
+## Client Integration Guides
+
+### IBM BOB
+
+Add the following to your `bob.json`:
+
+```json
+{
+  "mcpServers": {
+    "vyanadb": {
+      "serverUrl": "http://127.0.0.1:8080/vyana_mcp"
+    }
+  }
+}
+```
+
+---
+
+### Claude Code
+
+Add VyanaDB as an MCP server to [Claude Code](https://claude.ai/code):
+
+```bash
+claude mcp add vyanadb --transport sse http://127.0.0.1:8080/vyana_mcp
+```
+
+Inspect active MCP servers:
+
+```bash
+claude mcp list
+claude mcp get vyanadb
+```
+
+---
+
+### Claude Desktop
+
+Edit your `claude_desktop_config.json`:
+- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+
+```json
+{
+  "mcpServers": {
+    "vyanadb": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "http://127.0.0.1:8080/vyana_mcp"
+      ]
+    }
+  }
+}
+```
+
+---
+
+### Cursor IDE
+
+1. Open Cursor Settings (**Cmd + ,** on macOS or **Ctrl + ,** on Linux/Windows).
+2. Navigate to **Features** → **MCP**.
+3. Click **+ Add New MCP Server**.
+4. Configure:
+   - **Name**: `vyanadb`
+   - **Type**: `sse`
+   - **Server URL**: `http://127.0.0.1:8080/vyana_mcp`
+
+Or define it in `~/.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "vyanadb": {
+      "url": "http://127.0.0.1:8080/vyana_mcp"
+    }
+  }
+}
+```
+
+---
+
+## Direct JSON-RPC Testing (cURL)
+
+Verify your MCP server from the command line.
+
+> **Important:** VyanaDB's MCP server uses the [Streamable HTTP transport](https://modelcontextprotocol.io/specification/2025-03-26/basic/transports#streamable-http). Every request **must** include `Accept: application/json, text/event-stream` — without it the server returns `406 Not Acceptable`.
+
+```bash
+# 1. Initialize session
+curl -X POST http://127.0.0.1:8080/vyana_mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+      "protocolVersion": "2024-11-05",
+      "capabilities": {},
+      "clientInfo": { "name": "test-client", "version": "1.0" }
+    }
+  }'
+
+# 2. Call list_tables
+curl -X POST http://127.0.0.1:8080/vyana_mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/call",
+    "params": {
+      "name": "list_tables",
+      "arguments": {}
+    }
+  }'
+```
+
+---
+
+## Sample AI Assistant Interactions
+
+Once connected, your AI assistant can seamlessly perform database workflows:
+
+- *"What tables exist in this database and what are their primary keys?"*
+- *"Find all orders over \$1000 placed in the last 7 days."*
+- *"Perform a vector similarity search on document embeddings for query vector `[0.12, 0.44, ...]`."*
+- *"Inspect whether the users table has an index on the email column."*
+

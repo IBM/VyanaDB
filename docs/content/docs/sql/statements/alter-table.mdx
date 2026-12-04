@@ -1,0 +1,87 @@
+---
+title: ALTER TABLE
+description: Modify existing table definitions including adding, dropping, modifying, or renaming columns with automatic index rebuilds.
+sidebarTitle: ALTER TABLE
+---
+
+# ALTER TABLE
+
+Modifies the schema of an existing table. VyanaDB supports adding columns, dropping columns, changing column types, renaming columns, and renaming tables.
+
+---
+
+## Syntax
+
+```sql
+-- Add column
+ALTER TABLE [schema.]table_name ADD COLUMN [IF NOT EXISTS] column_name data_type;
+
+-- Drop column
+ALTER TABLE [schema.]table_name DROP COLUMN [IF EXISTS] column_name;
+
+-- Modify column data type
+ALTER TABLE [schema.]table_name MODIFY COLUMN column_name new_data_type;
+
+-- Rename column
+ALTER TABLE [schema.]table_name RENAME COLUMN old_column_name TO new_column_name;
+
+-- Rename table
+ALTER TABLE [schema.]table_name RENAME TO new_table_name;
+```
+
+---
+
+## Parameters
+
+| Parameter | Description |
+|---|---|
+| `schema.table_name` | Name of the table to alter |
+| `ADD COLUMN` | Appends a new column definition. Existing rows receive `NULL` or default values |
+| `DROP COLUMN` | Removes a column from the schema and subsequent scans |
+| `MODIFY COLUMN` | Alters the storage and semantic type of an existing column |
+| `RENAME COLUMN` | Renames a column without modifying physical data |
+| `RENAME TO` | Updates the table name in the catalog and metadata store |
+
+---
+
+## Examples
+
+### Adding a Column
+
+```sql
+ALTER TABLE users ADD COLUMN phone VARCHAR(20);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN;
+```
+
+### Dropping a Column
+
+```sql
+ALTER TABLE users DROP COLUMN phone;
+ALTER TABLE users DROP COLUMN IF EXISTS legacy_token;
+```
+
+### Modifying Column Types
+
+```sql
+-- Enlarge varchar limit or convert integer to bigint
+ALTER TABLE orders MODIFY COLUMN customer_id BIGINT;
+```
+
+### Renaming Columns & Tables
+
+```sql
+-- Rename column
+ALTER TABLE employees RENAME COLUMN wage TO hourly_rate;
+
+-- Rename table
+ALTER TABLE archived_orders RENAME TO old_orders;
+```
+
+---
+
+## Page Rewriting & Automatic Index Rebuilding
+
+When altering table schemas in VyanaDB:
+1. **Slotted Page Rewriter**: Operations that alter row layout (`DROP COLUMN`, `MODIFY COLUMN`) execute through the slotted page rewriter to re-align page slots and record lengths.
+2. **Buffer Cache Eviction**: Pages currently cached in the LRU buffer pool for the modified table are safely evicted to prevent stale memory access.
+3. **Automatic Index Rebuilding**: If a column involved in an active B+ Tree index is modified or dropped, VyanaDB automatically rebuilds the secondary index structures in `indexes/*.idx`.

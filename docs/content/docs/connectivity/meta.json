@@ -1,0 +1,8 @@
+{
+  "title": "Connectivity",
+  "pages": [
+    "jdbc-dbeaver",
+    "mcp",
+    "web-ui"
+  ]
+}

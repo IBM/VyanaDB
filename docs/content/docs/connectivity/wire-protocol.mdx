@@ -1,0 +1,109 @@
+---
+title: TCP Wire Protocol
+description: Specification of the VyanaDB line-delimited TCP wire protocol for driver authors and low-level integrations.
+sidebarTitle: Wire Protocol
+---
+
+# TCP Wire Protocol Specification
+
+VyanaDB implements a lightweight, line-delimited text/JSON wire protocol over raw TCP. This allows any language with standard socket support (C, Go, Python, Ruby, PHP, Rust, etc.) to interface with VyanaDB without proprietary client libraries.
+
+---
+
+## Connection Lifecycle
+
+```
+Client                                      Server
+  │                                            │
+  │  ─── TCP Connect to port 8926 ──────────>  │
+  │  <── "VYANADB/1 OK <database>\n" ───────── │  (Greeting Handshake)
+  │                                            │
+  │  ─── "SELECT * FROM users;\n" ───────────> │  (Statement with semicolon)
+  │  <── JSON Response line ────────────────── │  ({"success": true, ...}\n)
+  │                                            │
+  │  ─── "QUIT\n" ───────────────────────────> │  (Graceful close)
+  │  ─── TCP FIN / Close ───────────────────── │
+```
+
+---
+
+## Protocol Specification
+
+### 1. Initial Greeting Handshake
+Upon successful TCP connection, the server immediately sends an ASCII handshake line:
+
+```text
+VYANADB/1 OK <database>\n
+```
+
+Where:
+- `VYANADB/1` specifies protocol version 1.
+- `<database>` identifies the currently opened catalog database name (default: `vyanadb`).
+
+The client **must** read this line before sending any SQL commands.
+
+---
+
+### 2. Command Format
+Clients send SQL statements as UTF-8 strings. Each statement **must terminate with a semicolon and newline**:
+
+```text
+<SQL STATEMENT>;\n
+```
+
+#### Rules:
+- Newlines inside string literals or multi-line queries are accepted as long as the entire statement concludes with `;\n`.
+- The engine processes one statement per request line.
+
+---
+
+### 3. Server Response Format
+The server responds to each statement with exactly one single-line JSON object followed by a newline (`\n`):
+
+```json
+{
+  "success": true,
+  "message": "Query executed successfully.",
+  "rows_affected": 2,
+  "select_columns": ["id", "username", "email"],
+  "rows": [
+    ["1", "alice", "alice@example.com"],
+    ["2", "bob", "bob@example.com"]
+  ]
+}
+```
+
+#### Fields:
+| Field | Type | Description |
+|---|---|---|
+| `success` | `boolean` | `true` if execution succeeded; `false` on syntax or constraint errors |
+| `message` | `string` | Informational status or descriptive error text |
+| `rows_affected` | `integer` | Count of inserted, updated, or deleted records |
+| `select_columns` | `array[string]` | Header column names (present for `SELECT` queries) |
+| `rows` | `array[array[string]]` | Array of row value tuples serialized as display strings |
+
+---
+
+### 4. Error Response Example
+When a constraint fails or a query syntax error occurs:
+
+```json
+{
+  "success": false,
+  "message": "duplicate key value violates unique constraint 'users_email_key'",
+  "rows_affected": 0,
+  "select_columns": [],
+  "rows": []
+}
+```
+
+---
+
+### 5. Termination
+To close the session gracefully, the client transmits:
+
+```text
+QUIT\n
+```
+
+The server flushes pending writes and terminates the TCP socket cleanly.
