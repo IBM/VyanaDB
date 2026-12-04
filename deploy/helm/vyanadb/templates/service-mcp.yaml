@@ -1,0 +1,19 @@
+{{- if .Values.config.mcp.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "vyanadb.fullname" . }}-mcp
+  labels:
+    {{- include "vyanadb.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.config.mcp.service.type }}
+  ports:
+    - name: mcp
+      port: {{ .Values.config.mcp.port }}
+      targetPort: mcp
+      {{- if and (ne .Values.config.mcp.service.type "ClusterIP") .Values.config.mcp.service.nodePort }}
+      nodePort: {{ .Values.config.mcp.service.nodePort }}
+      {{- end }}
+  selector:
+    {{- include "vyanadb.selectorLabels" . | nindent 4 }}
+{{- end }}

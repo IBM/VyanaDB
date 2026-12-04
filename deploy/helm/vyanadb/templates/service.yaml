@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "vyanadb.fullname" . }}
+  labels:
+    {{- include "vyanadb.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - name: sql
+      port: {{ .Values.service.port }}
+      targetPort: sql
+      {{- if and (ne .Values.service.type "ClusterIP") .Values.service.nodePorts.sql }}
+      nodePort: {{ .Values.service.nodePorts.sql }}
+      {{- end }}
+  selector:
+    {{- include "vyanadb.selectorLabels" . | nindent 4 }}
