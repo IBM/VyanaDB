@@ -192,9 +192,9 @@ const INSTALL_STEPS: Record<string, {
     downloadHref: 'https://github.com/IBM/VyanaDB/releases/latest',
     lines: [
       { type: 'comment', text: '# Download and extract (Linux, x86_64)' },
-      { type: 'cmd',     text: `curl -LO ${REL_URL}/v${VER}/vyanadb-${VER}-linux-x86_64.tar.gz` },
-      { type: 'cmd',     text: `tar -xzf vyanadb-${VER}-linux-x86_64.tar.gz` },
-      { type: 'cmd',     text: `cd vyanadb-${VER}-linux-x86_64` },
+      { type: 'cmd',     text: `curl -LO ${REL_URL}/v${VER}/vyanadb-${VER}-linux-amd64.tar.gz` },
+      { type: 'cmd',     text: `tar -xzf vyanadb-${VER}-linux-amd64.tar.gz` },
+      { type: 'cmd',     text: `cd vyanadb-${VER}-linux-amd64` },
       { type: 'blank',   text: '' },
       { type: 'comment', text: '# Make it executable' },
       { type: 'cmd',     text: 'chmod +x vyanadb' },
@@ -202,16 +202,14 @@ const INSTALL_STEPS: Record<string, {
   },
   windows: {
     shell: 'powershell',
-    desc: 'Download the release zip and extract it, or run the setup .exe installer. No build tools or Rust toolchain required.',
+    desc: 'Download the release zip and extract it. No build tools or Rust toolchain required.',
     downloadLabel: 'Download Binary (GitHub Releases)',
     downloadHref: 'https://github.com/IBM/VyanaDB/releases/latest',
     lines: [
       { type: 'comment', text: '# Download and extract (Windows, x86_64)' },
-      { type: 'ps',      text: `Invoke-WebRequest ${REL_URL}/v${VER}/vyanadb-${VER}-windows-x86_64.zip -OutFile vyanadb.zip` },
+      { type: 'ps',      text: `Invoke-WebRequest ${REL_URL}/v${VER}/vyanadb-${VER}-windows-amd64.zip -OutFile vyanadb.zip` },
       { type: 'ps',      text: 'Expand-Archive vyanadb.zip -DestinationPath .' },
-      { type: 'ps',      text: `cd vyanadb-${VER}-windows-x86_64` },
-      { type: 'blank',   text: '' },
-      { type: 'comment', text: '# Or run vyanadb-' + VER + '-windows-x86_64-setup.exe' },
+      { type: 'ps',      text: `cd vyanadb-${VER}-windows-amd64` },
     ],
   },
 };

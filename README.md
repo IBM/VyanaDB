@@ -36,28 +36,37 @@ It's aimed at developers — local prototyping, AI application backends, integra
 
 ## Installation
 
-Grab the binary for your platform from the [latest release](https://github.com/ibm/vyanadb/releases). No package manager, no compiler, no dependencies.
+Grab the archive for your platform from the [latest release](https://github.com/ibm/vyanadb/releases/latest). No package manager, no compiler, no dependencies.
 
 | Platform | File |
 |---|---|
-| Linux x86\_64 | `vyanadb-linux-amd64` |
-| Linux ARM64 | `vyanadb-linux-arm64` |
-| macOS Apple Silicon | `vyanadb-macos-arm64` |
-| macOS Intel | `vyanadb-macos-amd64` |
-| Windows x86\_64 | `vyanadb-windows-amd64.exe` |
-| Windows ARM64 | `vyanadb-windows-arm64.exe` |
+| Linux x86\_64 | `vyanadb-<version>-linux-amd64.tar.gz` |
+| Linux ARM64 | `vyanadb-<version>-linux-arm64.tar.gz` |
+| macOS Apple Silicon | `vyanadb-<version>-macos-arm64.tar.gz` |
+| macOS Intel | `vyanadb-<version>-macos-amd64.tar.gz` |
+| Windows x86\_64 | `vyanadb-<version>-windows-amd64.zip` |
+| Windows ARM64 | `vyanadb-<version>-windows-arm64.zip` |
+
+Each archive contains the `vyanadb` binary (`vyanadb.exe` on Windows), the JDBC driver `vyanadb-jdbc-<version>.jar`, `LICENSE` and `MANIFEST.txt`. File names include the version, so replace `1.0.0` below with the release you want.
 
 **Linux / macOS:**
 
 ```bash
-curl -LO https://github.com/ibm/vyanadb/releases/latest/download/vyanadb-linux-amd64
-chmod +x vyanadb-linux-amd64
-sudo mv vyanadb-linux-amd64 /usr/local/bin/vyanadb
+curl -LO https://github.com/ibm/vyanadb/releases/download/v1.0.0/vyanadb-1.0.0-linux-amd64.tar.gz
+tar xzf vyanadb-1.0.0-linux-amd64.tar.gz
+sudo mv vyanadb-1.0.0-linux-amd64/vyanadb /usr/local/bin/vyanadb
 ```
 
-**Windows:** Download the `.exe` from the releases page and run it from PowerShell or Windows Terminal.
+**Windows:** Download the `.zip` from the releases page, extract it, and run `vyanadb.exe` from PowerShell or Windows Terminal.
 
-> The release archive also includes `jdbc/jar/vyanadb-jdbc-<version>.jar` for Java and DBeaver connectivity.
+**Verify the download (optional):** each release includes a `SHA256SUMS` file.
+
+```bash
+curl -LO https://github.com/ibm/vyanadb/releases/download/v1.0.0/SHA256SUMS
+shasum -a 256 -c SHA256SUMS --ignore-missing    # use sha256sum on Linux
+```
+
+> The JDBC driver for Java and DBeaver is included in each archive as `vyanadb-jdbc-<version>.jar`.
 
 ### Docker / Podman
 
