@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.vyanadb</groupId>
+  <artifactId>vyanadb-jdbc</artifactId>
+  <version>1.0.0</version>
+  <packaging>jar</packaging>
+
+  <name>VyanaDB JDBC Driver</name>
+  <description>
+    Type 4 JDBC 4.2 driver for VyanaDB.
+    Pure Java — communicates directly over the VyanaDB native TCP protocol.
+    Zero external dependencies: the JAR contains only standard-library Java code.
+  </description>
+
+  <properties>
+    <java.version>11</java.version>
+    <maven.compiler.source>11</maven.compiler.source>
+    <maven.compiler.target>11</maven.compiler.target>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+
+  <!-- Zero RUNTIME dependencies: the driver is pure Java, Type 4.
+       All JSON parsing is handled by the inline Json.java class.
+       JUnit is test-scoped only and is never packaged into the driver JAR. -->
+  <dependencies>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>5.12.2</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!-- Pinned so Mend/WhiteSource can invoke dependency:tree in-process
+           (fork=false) without inheriting JDK_JAVA_OPTIONS add-opens flags
+           that cause the forked subprocess to fail and fall back to direct
+           dependencies only. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>3.8.1</version>
+        <configuration>
+          <!-- Run in the same JVM: no subprocess, no JDK_JAVA_OPTIONS re-read -->
+          <fork>false</fork>
+          <verbose>false</verbose>
+        </configuration>
+      </plugin>
+
+      <!-- Unit tests (fake in-process server) always run.  Integration tests
+           run against the real vyanadb binary when one is found (see
+           IntegrationTestSupport) and are skipped, not failed, otherwise. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.5.4</version>
+      </plugin>
+
+      <!-- Standard jar plugin: manifest only, no shading needed -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.3.0</version>
+        <configuration>
+          <outputDirectory>${project.basedir}/jar</outputDirectory>
+          <archive>
+            <manifest>
+              <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
+            </manifest>
+            <manifestEntries>
+              <Implementation-Title>VyanaDB JDBC Driver</Implementation-Title>
+              <Implementation-Version>${project.version}</Implementation-Version>
+              <Driver-Class>com.vyanadb.jdbc.VyanaDriver</Driver-Class>
+              <Driver-Type>4</Driver-Type>
+              <JDBC-Version>4.2</JDBC-Version>
+              <Driver-URL-Prefix>jdbc:vyanadb://</Driver-URL-Prefix>
+            </manifestEntries>
+          </archive>
+          <finalName>vyanadb-jdbc-${project.version}</finalName>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

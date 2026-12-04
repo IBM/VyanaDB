@@ -1,0 +1,5 @@
+# Build outputs
+jdbc/target/
+jdbc/jar/
+mcp/target/
+.DS_Store
