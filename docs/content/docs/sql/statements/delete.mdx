@@ -1,0 +1,69 @@
+---
+title: DELETE
+description: Remove rows from a table with WHERE predicates, referential integrity verification, and tombstone tracking.
+sidebarTitle: DELETE
+---
+
+# DELETE
+
+Removes rows from a table that match the `WHERE` condition. If no `WHERE` clause is specified, all rows in the table are removed.
+
+---
+
+## Syntax
+
+```sql
+DELETE FROM [schema.]table_name
+[WHERE condition];
+```
+
+---
+
+## Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| `schema.table_name` | Identifier | Target table to delete from |
+| `condition` | Expression | Boolean filter expression. When omitted, all records in the table are marked for deletion |
+
+---
+
+## Examples
+
+### Conditional Deletion
+
+```sql
+-- Delete specific record by primary key
+DELETE FROM users WHERE id = 105;
+
+-- Delete expired records
+DELETE FROM sessions WHERE expires_at < 1718000000;
+
+-- Multiple conditions
+DELETE FROM order_items
+WHERE order_id = 4501 AND status = 'CANCELLED';
+```
+
+### Deleting All Rows
+
+```sql
+DELETE FROM staging_events;
+```
+
+---
+
+## Referential Integrity
+
+VyanaDB enforces foreign key referential integrity during `DELETE` operations:
+- If a row in a parent table is referenced by foreign keys in any child table, VyanaDB rejects the `DELETE` statement with a referential integrity violation error.
+- To remove parent records, child records referencing that parent must be removed first.
+
+---
+
+## Tombstone Deletion & VACUUM
+
+In VyanaDB's 8 KB slotted page architecture:
+1. `DELETE` operations mark record slots with a **tombstone byte** in the page slot directory.
+2. The record becomes immediately invisible to subsequent `SELECT`, `UPDATE`, and `JOIN` operations.
+3. Secondary B+ Tree indexes remove the deleted key from search paths.
+4. To physically compact segments and reclaim disk space from tombstoned slots, execute [`VACUUM table_name`](/docs/sql/statements/vacuum).

@@ -1,0 +1,129 @@
+---
+title: Vector Search & Embeddings
+description: Native VECTOR(n) type, k-NN similarity search, distance operators, and distance functions in VyanaDB.
+sidebarTitle: Vector Search Guide
+---
+
+# Vector Search Guide
+
+VyanaDB includes **native vector storage and k-NN similarity search** directly in the SQL engine. Store high-dimensional embeddings alongside relational columns and execute similarity queries with standard SQL without deploying and synchronizing a separate vector database.
+
+---
+
+## Vector Column Definition
+
+Define vector dimensions explicitly with `VECTOR(n)`:
+
+```sql
+CREATE TABLE document_embeddings (
+    id         BIGINT PRIMARY KEY,
+    title      TEXT NOT NULL,
+    category   VARCHAR(50),
+    embedding  VECTOR(1536) NOT NULL
+);
+```
+
+### Supported Dimensions
+Any dimension count $n \ge 1$ is supported. Typical embedding dimensions include:
+- `VECTOR(384)` — MiniLM models (sentence-transformers)
+- `VECTOR(768)` — BERT / nomic-embed-text
+- `VECTOR(1536)` — OpenAI `text-embedding-3-small` / `ada-002`
+- `VECTOR(3072)` — OpenAI `text-embedding-3-large`
+
+---
+
+## Inserting Vector Data
+
+Insert vectors using bracketed float arrays:
+
+```sql
+INSERT INTO document_embeddings (id, title, category, embedding) VALUES
+    (1, 'Database Architecture', 'systems', '[0.012, -0.451, 0.982, ... 1536 floats ...]'),
+    (2, 'Machine Learning Ops',  'ai',      '[-0.081, 0.224, 0.518, ... 1536 floats ...]');
+```
+
+> [!IMPORTANT]
+> **Dimension Enforcement**: VyanaDB verifies vector length on insertion. Attempting to insert a vector with more or fewer elements than the declared dimension raises an immediate error.
+
+---
+
+## Distance Metrics & Operators
+
+VyanaDB supports three standard distance metrics, accessible via function calls and pgvector-compatible operator shorthands:
+
+| Metric | Operator | Function | Range | Best For |
+|---|---|---|---|---|
+| **Euclidean (L2)** | `<->` | `l2_distance(a, b)` | $[0, \infty)$ | Geometric distance, image feature vectors |
+| **Cosine Distance** | `<=>` | `cosine_distance(a, b)` | $[0, 2]$ | Text semantic similarity (normalized or unnormalized) |
+| **Inner Product** | `<#>` | `inner_product(a, b)` | $(-\infty, \infty)$ | Pre-normalized unit vectors |
+
+---
+
+## Similarity Search Queries (k-NN)
+
+Perform nearest-neighbor search by ordering results by distance and applying a `LIMIT`:
+
+### 1. Using Operator Shorthands
+
+```sql
+-- Find 5 most semantically similar documents via Cosine Distance
+SELECT id, title, category, embedding <=> '[0.025, -0.412, ...]' AS dist
+FROM document_embeddings
+ORDER BY dist ASC
+LIMIT 5;
+
+-- Find 3 nearest documents via Euclidean L2 distance
+SELECT id, title
+FROM document_embeddings
+ORDER BY embedding <-> '[0.025, -0.412, ...]'
+LIMIT 3;
+```
+
+### 2. Using Distance Functions
+
+```sql
+SELECT id, title, cosine_distance(embedding, '[0.025, -0.412, ...]') AS dist
+FROM document_embeddings
+ORDER BY dist ASC
+LIMIT 5;
+```
+
+---
+
+## Hybrid Search (Vector + Relational Predicates)
+
+Because vectors reside in the same slotted pages as relational data, you can filter by relational columns, joins, and vector similarity in a single query:
+
+```sql
+-- Filter by category, tenant ID, and similarity
+SELECT id, title, embedding <=> '[0.025, -0.412, ...]' AS score
+FROM document_embeddings
+WHERE category = 'systems'
+  AND published_year >= 2024
+ORDER BY score ASC
+LIMIT 10;
+```
+
+---
+
+## Python Embedding Ingestion Example
+
+```python
+import socket
+import json
+
+def insert_embedding(doc_id, title, vector, host='127.0.0.1', port=8926):
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.connect((host, port))
+    reader = s.makefile('r')
+    reader.readline()  # handshake
+
+    vec_str = '[' + ','.join(str(x) for x in vector) + ']'
+    sql = f"INSERT INTO document_embeddings VALUES ({doc_id}, '{title}', '{vec_str}');\n"
+    s.sendall(sql.encode('utf-8'))
+    res = json.loads(reader.readline())
+    s.sendall(b'QUIT\n')
+    s.close()
+    return res
+```
+

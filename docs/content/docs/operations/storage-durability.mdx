@@ -1,0 +1,67 @@
+---
+title: Storage & Durability
+description: Slotted page storage, WAL checkpointing, atomic catalog persistence, and crash recovery.
+---
+
+VyanaDB combines a segment-based slotted page storage engine with a robust Write-Ahead Log (WAL) to ensure ACID durability and crash recovery.
+
+## Slotted Page Architecture
+
+Data is organized into 8 KB pages:
+
+- **Page Header**: Tracks page ID, schema ID, transaction sequence numbers, and slot count.
+- **Slot Array**: Grows downward from the header, storing offsets and record sizes.
+- **Record Storage**: Grows upward from the bottom of the page to maximize space utilization.
+
+### Segment Sizing Presets
+
+Segments are allocated on-disk as append-only files based on the configured profile:
+
+| Profile | Segment Size | Target Use Case |
+|---|---|---|
+| `dev` | 32 MB | Local development, CI tests, low memory |
+| `medium` | 128 MB | Moderate workloads |
+| `large` | 512 MB (Default) | High-throughput production datasets |
+
+---
+
+## Write-Ahead Logging (WAL) & Durability
+
+Every data mutation (`INSERT`, `UPDATE`, `DELETE`) writes a binary log record to the WAL before updating pages in memory:
+
+```ini
+[storage]
+wal_fsync_ms         = 200      # Periodic background fsync interval (ms)
+wal_checkpoint_every = 100000   # Auto-checkpoint every 100,000 log records
+wal_flush_buf        = 10000    # Records buffered before forcing a disk flush
+```
+
+### Crash Recovery
+During startup, VyanaDB reads the WAL from the last valid checkpoint and replays all committed transactions to ensure consistency.
+
+---
+
+## Atomic Catalog Persistence
+
+Schema definitions, table metadata, user permissions, and index definitions are kept in the catalog and persisted atomically using write-then-rename:
+
+```
+catalog.json.tmp  ──(atomic fs rename)──>  catalog.json
+```
+
+This guarantees that power failures or crashes never leave metadata in a corrupted or partial state.
+
+---
+
+## Remote S3 / IBM COS Storage
+
+When `--storage s3` is enabled, VyanaDB writes segment blocks to remote object storage using custom AWS Signature V4 signing without external SDK overhead:
+
+```ini
+storage           = s3
+aws_s3_endpoint   = https://s3.us-south.cloud-object-storage.appdomain.cloud
+aws_s3_access_key = <HMAC_ACCESS_KEY>
+aws_s3_secret_key = <HMAC_SECRET_KEY>
+aws_s3_bucket     = my-vyanadb-bucket
+aws_s3_region     = us-south
+```

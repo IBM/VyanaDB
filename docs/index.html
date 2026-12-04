@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" class="">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VyanaDB Docs</title>
+    <meta name="description" content="Secure, high-performance hybrid database for OLTP, OLAP, and AI workloads — built in Go." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" />
+    <script>
+      // GitHub Pages SPA: restore a deep-link path that was saved by 404.html.
+      (function () {
+        var redirect = sessionStorage.getItem('spa_redirect');
+        if (redirect) {
+          sessionStorage.removeItem('spa_redirect');
+          try {
+            var r = JSON.parse(redirect);
+            var url = window.location.pathname.replace(/\/$/, '') + (r.path || '/') + (r.query || '') + (r.hash || '');
+            window.history.replaceState(null, null, url);
+          } catch (e) {}
+        }
+      })();
+    </script>
+    <script>
+      // Apply the saved/preferred theme before React mounts, to avoid a
+      // flash of the wrong theme on load.
+      (function () {
+        try {
+          var saved = localStorage.getItem('vyanadb-theme');
+          var light = saved ? saved === 'light' : window.matchMedia('(prefers-color-scheme: light)').matches;
+          if (light) {
+            document.documentElement.classList.add('light');
+            document.documentElement.style.colorScheme = 'light';
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

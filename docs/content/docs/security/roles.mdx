@@ -1,0 +1,126 @@
+---
+title: Roles
+description: Built-in roles, user attributes, and privilege model in VyanaDB.
+sidebarTitle: Roles
+---
+
+# Roles
+
+VyanaDB uses a role-based access control (RBAC) model. Roles encapsulate sets of privileges and are assigned to users. Two built-in system roles are provisioned automatically on every database startup.
+
+---
+
+## Built-in System Roles
+
+| Role | Privileges | Description |
+|---|---|---|
+| `vy_read_all_data` | `SELECT` on all tables | Read-only access to every table across the entire database |
+| `vy_write_all_data` | `INSERT`, `UPDATE`, `DELETE` on all tables | Write access to every table across the entire database |
+
+These roles are always present and cannot be dropped. Grant them directly to any user:
+
+```sql
+GRANT vy_read_all_data  TO reporter;
+GRANT vy_write_all_data TO app_service;
+```
+
+---
+
+## User Attributes
+
+User accounts carry individual attributes that control what they are permitted to do, independent of role membership:
+
+| Attribute | Description |
+|---|---|
+| `SUPERUSER` | Bypasses all authorization checks. Full unrestricted access. |
+| `CREATEDB` | Allowed to create databases and schemas. |
+| `CREATEROLE` | Allowed to create roles and issue `GRANT` / `REVOKE` statements. |
+| `NOLOGIN` | Account cannot authenticate. Useful for service roles. |
+| `CONNECTION LIMIT n` | Maximum number of concurrent sessions. `-1` means unlimited (default). |
+
+Set attributes when creating a user or modify them later with `ALTER USER`:
+
+```sql
+-- Create a user with specific attributes
+CREATE USER alice WITH PASSWORD 'secret'
+    CREATEDB
+    CREATEROLE
+    CONNECTION LIMIT 10;
+
+-- Modify attributes on an existing user
+ALTER USER alice WITH SUPERUSER;
+ALTER USER alice WITH NOCREATEDB CONNECTION LIMIT 5;
+```
+
+---
+
+## Custom Roles
+
+Create named roles with descriptions and assign fine-grained privileges:
+
+```sql
+-- Create a role
+CREATE ROLE analyst DESCRIPTION 'Data analyst team';
+
+-- Grant table-level privileges
+GRANT SELECT, INSERT ON TABLE reports TO analyst;
+
+-- Grant column-level access (restricts SELECT to listed columns only)
+GRANT SELECT (id, name, created_at) ON TABLE employees TO analyst;
+
+-- Attach a row-level security policy
+GRANT ROW POLICY ON orders TO analyst WHERE status != 'deleted';
+
+-- Assign the role to a user
+GRANT analyst TO alice;
+
+-- Remove a role assignment
+REVOKE analyst FROM alice;
+
+-- Drop the role
+DROP ROLE analyst;
+```
+
+---
+
+## Role Inheritance
+
+Roles can inherit permissions from other roles via `GRANT role TO role`:
+
+```sql
+CREATE ROLE base_reader  DESCRIPTION 'Basic SELECT access';
+CREATE ROLE senior_analyst DESCRIPTION 'Extended analyst with read base';
+
+GRANT vy_read_all_data TO base_reader;
+GRANT base_reader      TO senior_analyst;
+GRANT senior_analyst   TO bob;
+```
+
+When privilege checks run, VyanaDB walks the full inheritance chain.
+
+---
+
+## Privilege Types
+
+| Privilege | Applies To | Description |
+|---|---|---|
+| `SELECT` | Table, Column | Read rows or specific columns |
+| `INSERT` | Table | Insert new rows |
+| `UPDATE` | Table | Modify existing rows |
+| `DELETE` | Table | Remove rows |
+| `ALL` | Table | Grants `SELECT`, `INSERT`, `UPDATE`, and `DELETE` |
+| Row Policy | Table | Appends a `WHERE` predicate to filter visible rows per role |
+
+---
+
+## Catalog Tables
+
+Inspect the current security state using built-in catalog views:
+
+```sql
+SELECT * FROM vy_roles;        -- All defined roles and their attributes
+SELECT * FROM vy_auth_members; -- User-to-role membership mappings
+SELECT * FROM vy_privileges;   -- Role-to-resource privilege grants
+SELECT * FROM vy_row_policies; -- Active row-level security policies
+SELECT * FROM vy_user;         -- All users and their attributes
+```

@@ -1,0 +1,126 @@
+---
+title: Vector Functions & Operators
+description: Built-in distance functions and operators for vector embeddings and similarity search.
+sidebarTitle: Vector
+---
+
+# Vector Functions & Operators
+
+VyanaDB provides native SQL functions and operator shorthands for calculating similarity distances between high-dimensional vector embeddings.
+
+---
+
+## Native Vector Type
+
+Vectors in VyanaDB are declared with fixed dimension counts using `VECTOR(n)`:
+
+```sql
+CREATE TABLE document_embeddings (
+    id         SERIAL PRIMARY KEY,
+    title      TEXT NOT NULL,
+    embedding  VECTOR(1536) NOT NULL
+);
+```
+
+Vectors are represented on-disk and in memory as contiguous arrays of IEEE 754 32-bit floats (`f32`).
+
+---
+
+## Distance Functions
+
+### l2_distance
+
+Calculates the Euclidean (L2) distance between two vectors of identical dimensions:
+
+$$\text{dist}(u, v) = \sqrt{\sum_{i=1}^{n} (u_i - v_i)^2}$$
+
+```sql
+l2_distance(vector_a, vector_b)
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `vector_a` | VECTOR(n) | First vector column or literal |
+| `vector_b` | VECTOR(n) | Second vector column or literal |
+
+**Returns:** `DOUBLE` — Euclidean distance (0.0 represents identical vectors).
+
+```sql
+SELECT l2_distance(embedding, '[0.1, 0.2, 0.3, 0.4]') AS dist
+FROM document_embeddings;
+```
+
+---
+
+### cosine_distance
+
+Calculates the Cosine distance (1 - Cosine Similarity) between two vectors:
+
+$$\text{dist}(u, v) = 1 - \frac{u \cdot v}{\|u\| \|v\|}$$
+
+```sql
+cosine_distance(vector_a, vector_b)
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `vector_a` | VECTOR(n) | First vector column or literal |
+| `vector_b` | VECTOR(n) | Second vector column or literal |
+
+**Returns:** `DOUBLE` — Cosine distance (0.0 indicates identical directional orientation).
+
+```sql
+SELECT cosine_distance(embedding, '[0.1, 0.2, 0.3, 0.4]') AS dist
+FROM document_embeddings;
+```
+
+---
+
+### inner_product
+
+Calculates the negative dot product between two vectors:
+
+$$\text{dist}(u, v) = -(u \cdot v)$$
+
+```sql
+inner_product(vector_a, vector_b)
+```
+
+**Returns:** `DOUBLE` — Dot product score. For normalized vectors, lower values indicate closer similarity.
+
+---
+
+## Operator Shorthands
+
+VyanaDB provides pgvector-compatible operator shorthands:
+
+| Metric | Operator | Equivalent Function |
+|---|---|---|
+| **Euclidean L2 Distance** | `<->` | `l2_distance(a, b)` |
+| **Cosine Distance** | `<=>` | `cosine_distance(a, b)` |
+| **Inner Product** | `<#>` | `inner_product(a, b)` |
+
+```sql
+-- L2 distance operator
+SELECT id, title FROM document_embeddings
+ORDER BY embedding <-> '[0.1, 0.2, 0.3, 0.4]'
+LIMIT 5;
+
+-- Cosine distance operator
+SELECT id, title FROM document_embeddings
+ORDER BY embedding <=> '[0.1, 0.2, 0.3, 0.4]'
+LIMIT 5;
+
+-- Inner product operator
+SELECT id, title FROM document_embeddings
+ORDER BY embedding <#> '[0.1, 0.2, 0.3, 0.4]'
+LIMIT 5;
+```
+
+---
+
+## Dimensional Validation
+
+VyanaDB strictly enforces dimensionality at runtime:
+- Attempting to calculate distance between vectors of mismatched dimensions (e.g. `VECTOR(3)` and `VECTOR(4)`) results in a query validation error.
+- Inserting a vector literal whose float count differs from the column specification is rejected immediately.

@@ -1,0 +1,115 @@
+---
+title: CREATE TABLE
+description: Define new tables with strongly typed columns, primary keys, foreign keys, and constraints.
+sidebarTitle: CREATE TABLE
+---
+
+# CREATE TABLE
+
+Creates a new table in the database schema. VyanaDB supports standard data types, column and table constraints, primary keys, foreign keys, and native vector columns.
+
+---
+
+## Syntax
+
+```sql
+CREATE TABLE [IF NOT EXISTS] [schema.]table_name (
+    column_definition [, ...]
+    [, table_constraint [, ...]]
+);
+```
+
+### Column Definition
+
+```sql
+column_name data_type [column_constraint ...]
+```
+
+### Column Constraints
+
+```sql
+PRIMARY KEY
+NOT NULL
+UNIQUE
+DEFAULT expression
+CHECK (boolean_expression)
+REFERENCES parent_table(parent_column)
+```
+
+### Table Constraints
+
+```sql
+PRIMARY KEY (column_name [, ...])
+UNIQUE (column_name [, ...])
+CHECK (boolean_expression)
+FOREIGN KEY (column_name [, ...]) REFERENCES parent_table(parent_column [, ...])
+```
+
+---
+
+## Parameters
+
+| Parameter | Description |
+|---|---|
+| `IF NOT EXISTS` | Suppresses errors if a table with the same name already exists in the schema |
+| `schema.table_name` | Name of the table, optionally prefixed by schema name (defaults to current schema or `public`) |
+| `data_type` | Any supported VyanaDB type (`INTEGER`, `BIGINT`, `VARCHAR(n)`, `TEXT`, `VECTOR(n)`, etc.) |
+| `PRIMARY KEY` | Designates column(s) as unique non-null identifier for rows |
+| `UNIQUE` | Enforces distinct values across all rows |
+| `NOT NULL` | Disallows `NULL` values |
+| `DEFAULT` | Specifies fallback value when column is omitted in `INSERT` |
+| `CHECK` | Boolean expression validated on every `INSERT` and `UPDATE` |
+| `FOREIGN KEY` | Enforces referential parent existence |
+
+---
+
+## Examples
+
+### Basic Table
+
+```sql
+CREATE TABLE users (
+    id         SERIAL PRIMARY KEY,
+    username   VARCHAR(50) NOT NULL UNIQUE,
+    email      VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT 1718000000
+);
+```
+
+### Table with Foreign Key & Constraints
+
+```sql
+CREATE TABLE orders (
+    order_id     BIGSERIAL PRIMARY KEY,
+    customer_id  INTEGER NOT NULL,
+    order_date   DATE NOT NULL,
+    total_amount DOUBLE NOT NULL,
+    status       VARCHAR(20) DEFAULT 'PENDING',
+    CONSTRAINT chk_total CHECK (total_amount >= 0.0),
+    FOREIGN KEY (customer_id) REFERENCES users(id)
+);
+```
+
+### Table with Vector Embeddings
+
+```sql
+CREATE TABLE knowledge_base (
+    article_id   UUID PRIMARY KEY,
+    title        TEXT NOT NULL,
+    body         TEXT,
+    embedding    VECTOR(1536) NOT NULL
+);
+```
+
+### Schema-Qualified Table
+
+```sql
+CREATE SCHEMA IF NOT EXISTS analytics;
+
+CREATE TABLE analytics.user_events (
+    event_id    BIGSERIAL PRIMARY KEY,
+    event_type  VARCHAR(100) NOT NULL,
+    payload     TEXT,
+    received_at TIMESTAMP
+);
+```

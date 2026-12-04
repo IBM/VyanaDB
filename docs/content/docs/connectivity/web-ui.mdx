@@ -1,0 +1,64 @@
+---
+title: Web UI & REST API
+description: Embedded Leptos/WASM browser SQL shell, REST API, and Swagger documentation.
+---
+
+VyanaDB includes an optional embedded **browser-based SQL shell** built with Leptos and WebAssembly (WASM), paired with an Axum-powered REST API and Swagger documentation.
+
+## Enabling the Web UI
+
+Enable the Web UI in `<data-dir>/vyanadb.config`:
+
+```ini
+web_ui      = true
+web_ui_port = 8081      # Default Web UI HTTP port
+```
+
+When started, access the UI at:
+```
+http://127.0.0.1:8081/
+```
+
+---
+
+## Features
+
+- **Interactive WASM SQL Shell**: Execute SQL queries and view tabular results directly in any modern browser.
+- **REST Endpoints**: Programmatically run SQL queries, inspect tables, and retrieve engine telemetry.
+- **Interactive Swagger Docs**: Test API endpoints live via Swagger UI at `/api/v1/docs`.
+
+---
+
+## REST API Reference
+
+| Endpoint | Method | Description | Request Body / Params |
+|---|---|---|---|
+| `/` | GET | Serves the Leptos WASM Browser SQL Shell | — |
+| `/api/v1/execute` | POST | Execute a SQL statement | `{"sql": "SELECT * FROM users;"}` |
+| `/api/v1/tables` | GET | List all table names in the current database | — |
+| `/api/v1/tables/:name` | DELETE | Drop the specified table | — |
+| `/api/v1/stats` | GET | Retrieve engine stats (data directory, version, table list) | — |
+| `/api/v1/openapi.json` | GET | OpenAPI 3.0 JSON specification | — |
+| `/api/v1/docs` | GET | Swagger UI documentation browser | — |
+
+---
+
+### Example: Executing SQL via REST
+
+```bash
+curl -X POST http://127.0.0.1:8081/api/v1/execute \
+  -H "Content-Type: application/json" \
+  -d '{"sql": "SELECT * FROM users;"}'
+```
+
+Response:
+```json
+{
+  "success": true,
+  "message": "1 row(s) returned",
+  "rows_affected": 1,
+  "rows": [
+    {"id": "1", "name": "Alice", "email": "alice@example.com"}
+  ]
+}
+```

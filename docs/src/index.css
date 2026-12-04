@@ -1,0 +1,327 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── Google Fonts are loaded in index.html ── */
+
+/* ────────────────────────────────────────────────────────────────────────
+   THEME VARIABLES
+   Dark is the default (matches <html> with no class). Adding `.light` to
+   <html> swaps every neutral to its light-mode value. Values are stored
+   as space-separated "R G B" triplets so Tailwind's `rgb(var(--x) / <alpha-value>)`
+   pattern can apply opacity modifiers (bg-ink/60, etc.) on top of them.
+   ──────────────────────────────────────────────────────────────────────── */
+:root {
+  --c-ink:        10 10 10;     /* page background   */
+  --c-surface:    17 17 17;     /* card background   */
+  --c-surface2:   24 24 24;     /* raised/alt surface*/
+  --c-line:       39 39 39;     /* borders            */
+  --c-mist:       245 245 245;  /* primary text       */
+  --c-slate:      163 163 163;  /* secondary text     */
+  --c-slate-dark: 115 115 115;  /* muted/label text   */
+
+  --glow-1: 62, 207, 142;   /* brand green glow  */
+  --shadow-soft: 0 4px 20px rgba(0,0,0,0.4);
+}
+
+html.light {
+  /* ── Sage Mist / Soft Mineral palette ──────────────────────────────────
+     2-tier structure: subtle mineral canvas → pure white raised surfaces.
+     Inspired by Supabase, Linear, and modern dev-tool docs.
+     ──────────────────────────────────────────────────────────────────── */
+  --c-ink:        244 247 245;   /* #F4F7F5 — botanical canvas, page bg   */
+  --c-surface:    255 255 255;   /* #FFFFFF — pure white cards / panels   */
+  --c-surface2:   248 250 249;   /* #F8FAF9 — subtle inset / code bg      */
+  --c-line:       226 232 230;   /* #E2E8E6 — cool green-slate separator  */
+  --c-mist:       15 23 42;      /* #0F172A — Slate 900, crisp headings   */
+  --c-slate:      71 85 105;     /* #475569 — Slate 600, body copy        */
+  --c-slate-dark: 100 116 139;   /* #64748B — Slate 500, muted labels     */
+
+  --glow-1: 62, 207, 142;
+  --shadow-soft: 0 1px 8px rgba(15,23,42,0.07), 0 3px 12px rgba(15,23,42,0.04);
+  color-scheme: light;
+}
+
+@layer base {
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html {
+    scroll-behavior: smooth;
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-ink text-mist font-body antialiased;
+    background-image:
+      radial-gradient(ellipse 900px 500px at 15% -5%, rgba(var(--glow-1), 0.09), transparent 60%),
+      radial-gradient(ellipse 700px 420px at 100% 15%, rgba(var(--glow-1), 0.05), transparent 60%),
+      linear-gradient(rgba(var(--c-line), 0.5) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(var(--c-line), 0.5) 1px, transparent 1px);
+    background-size: auto, auto, 56px 56px, 56px 56px;
+    background-position: 0 0, 0 0, -1px -1px, -1px -1px;
+    background-attachment: fixed;
+    min-height: 100vh;
+    transition: background-color 0.4s ease, color 0.4s ease;
+  }
+
+  html.light body {
+    background-image:
+      radial-gradient(ellipse 900px 500px at 15% -5%, rgba(var(--glow-1), 0.05), transparent 60%),
+      radial-gradient(ellipse 700px 420px at 100% 15%, rgba(var(--glow-1), 0.03), transparent 60%),
+      linear-gradient(rgba(var(--c-line), 0.5) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(var(--c-line), 0.5) 1px, transparent 1px);
+  }
+
+  h1, h2, h3, h4 { @apply font-display; }
+  code, pre, kbd  { @apply font-mono; }
+
+  ::selection { background: rgba(var(--glow-1), 0.35); color: rgb(var(--c-mist)); }
+  :focus-visible { outline: 2px solid #3ECF8E; outline-offset: 3px; border-radius: 4px; }
+
+  /* Refined scrollbar — theme aware */
+  ::-webkit-scrollbar       { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track  { background: rgb(var(--c-ink)); }
+  ::-webkit-scrollbar-thumb  {
+    background: linear-gradient(180deg, rgb(var(--c-line)), rgb(var(--c-surface2)));
+    border-radius: 8px;
+  }
+  ::-webkit-scrollbar-thumb:hover { background: rgb(var(--c-slate-dark)); }
+  * { scrollbar-width: thin; scrollbar-color: rgb(var(--c-line)) rgb(var(--c-ink)); }
+
+  /* Every element that carries a themed color transitions smoothly
+     whenever the theme is toggled, instead of flashing instantly. */
+  header, aside, footer, main, nav, .card-surface, .feature-card,
+  .terminal-window, .terminal-titlebar, .pipeline-box, .arch-layer,
+  .callout-info, .callout-warning, .callout-error, .callout-tip,
+  .prose-docs th, .prose-docs td, .btn-secondary {
+    transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease, box-shadow 0.35s ease;
+  }
+}
+
+@layer components {
+  /* ── Buttons ── */
+  .btn-primary {
+    @apply inline-flex items-center gap-2 rounded-full font-semibold transition-all duration-200;
+    background: linear-gradient(135deg, #3ECF8E, #22976A);
+    color: #F8FAFC;
+    box-shadow: 0 0 20px rgba(var(--glow-1),0.30), 0 2px 8px rgba(0,0,0,0.25);
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-primary::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .btn-primary:hover::before { opacity: 1; }
+  .btn-primary:hover {
+    box-shadow: 0 0 32px rgba(var(--glow-1),0.5), 0 4px 16px rgba(0,0,0,0.3);
+    transform: translateY(-1px);
+  }
+  .btn-primary:active { transform: translateY(0); }
+
+  .btn-secondary {
+    @apply inline-flex items-center gap-2 rounded-full border border-line text-mist font-medium transition-all duration-200;
+    background: transparent;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-secondary::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(var(--glow-1), 0.06);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .btn-secondary:hover::before { opacity: 1; }
+  .btn-secondary:hover { @apply border-pulse/50 text-pulse; }
+
+  /* ── Theme toggle ── */
+  .theme-toggle {
+    @apply relative inline-flex items-center justify-center w-9 h-9 rounded-full border border-line text-slate transition-all duration-200;
+    background: rgb(var(--c-surface2));
+  }
+  .theme-toggle:hover { @apply border-pulse/40 text-pulse; }
+
+  /* ── Cards ── */
+  .card-surface { @apply bg-surface border border-line rounded-2xl; }
+
+  /* ── Eyebrow label ── */
+  .eyebrow {
+    @apply font-mono text-[11px] tracking-[0.2em] uppercase text-pulse;
+  }
+
+  /* ── Section title gradient ── */
+  .section-title {
+    background: linear-gradient(135deg, rgb(var(--c-mist)) 30%, rgb(var(--c-slate)) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* ── Feature card ── */
+  .feature-card {
+    @apply bg-surface border border-line rounded-xl transition-all duration-250;
+    box-shadow: var(--shadow-soft);
+  }
+  .feature-card:hover {
+    @apply border-pulse/40;
+    box-shadow: 0 0 24px rgba(var(--glow-1),0.10), 0 8px 28px rgba(0,0,0,0.12);
+  }
+
+  /* ── Stat gradient value ── */
+  .stat-value {
+    background: linear-gradient(135deg, #3ECF8E, #86EFAC);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* ── Terminal (intentionally stays dark in both themes — matches a
+        real code editor / terminal, a common professional docs pattern) ── */
+  .terminal-window {
+    @apply border border-line rounded-xl overflow-hidden font-mono;
+    background: #0B0F1A;
+    box-shadow: 0 0 0 1px rgba(var(--glow-1),0.05), 0 8px 32px rgba(0,0,0,0.35);
+  }
+  html.light .terminal-window {
+    box-shadow: 0 0 0 1px rgba(15,23,42,0.04), 0 8px 28px rgba(15,23,42,0.10);
+  }
+  .terminal-titlebar { @apply flex items-center gap-1.5 px-4 py-2.5 border-b border-line; background: #10152370; }
+  .terminal-dot { @apply w-3 h-3 rounded-full cursor-pointer transition-transform duration-150; }
+  .terminal-dot:hover { transform: scale(1.2); }
+
+  /* ── Arch layer ── */
+  .arch-layer {
+    @apply flex items-center gap-4 p-3.5 rounded-lg border-l-[3px] transition-all duration-200;
+    border-left-color: rgba(var(--glow-1), 0.4);
+    background: rgba(var(--glow-1), 0.04);
+  }
+  .arch-layer:hover { background: rgba(var(--glow-1), 0.09); border-left-color: #3ECF8E; }
+
+  /* ── Pipeline box ── */
+  .pipeline-box {
+    @apply border border-line rounded-lg bg-surface/70 text-center transition-all duration-200;
+  }
+  .pipeline-box:hover {
+    background: rgba(var(--glow-1), 0.08);
+    @apply border-pulse/50;
+    box-shadow: 0 0 16px rgba(var(--glow-1),0.08);
+  }
+
+  /* ── Hero badge ── */
+  .hero-badge {
+    @apply inline-block rounded-full px-4 py-1 font-mono font-bold uppercase tracking-widest text-pulse;
+    border: 1px solid rgba(var(--glow-1), 0.35);
+    background: rgba(var(--glow-1), 0.10);
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    backdrop-filter: blur(8px);
+  }
+
+  /* ── Announce bar ── */
+  .announce-bar {
+    background: linear-gradient(90deg, rgba(var(--glow-1),0.10), rgba(var(--glow-1),0.03));
+    border-bottom: 1px solid rgba(var(--glow-1), 0.18);
+    backdrop-filter: blur(8px);
+  }
+
+  /* ── Glow text ── */
+  .glow-text {
+    text-shadow: 0 0 30px rgba(var(--glow-1),0.35);
+  }
+  html.light .glow-text { text-shadow: none; }
+
+  /* ── Footer link underline ── */
+  .footer-link { text-decoration: none; }
+  .footer-link::after {
+    content: '';
+    display: block;
+    height: 1px;
+    background: #3ECF8E;
+    width: 0;
+    transition: width 0.22s ease;
+    margin-top: -1px;
+  }
+  .footer-link:hover::after { width: 100%; }
+}
+
+/* ── Prose / Markdown styles ── */
+.prose-docs {
+  @apply text-slate;
+  line-height: 1.75;
+  font-size: 15px;
+}
+.prose-docs h1 { @apply font-display text-mist text-3xl font-bold mb-4 mt-8; }
+.prose-docs h2 {
+  @apply font-display text-mist text-2xl font-semibold mb-3 mt-8 pb-2 border-b border-line;
+}
+.prose-docs h3 { @apply font-display text-mist text-lg font-semibold mb-2 mt-6; }
+.prose-docs h4 { @apply font-display text-mist text-base font-semibold mb-1.5 mt-4; }
+.prose-docs p  { @apply mb-4; }
+.prose-docs a  { @apply text-pulse hover:text-pulse-bright transition-colors underline underline-offset-2 decoration-pulse/30 hover:decoration-pulse/70; }
+.prose-docs ul { @apply list-disc pl-5 mb-4 space-y-1; }
+.prose-docs ol { @apply list-decimal pl-5 mb-4 space-y-1; }
+.prose-docs li { @apply text-slate; }
+.prose-docs strong { @apply text-mist font-semibold; }
+.prose-docs em    { @apply italic; }
+.prose-docs blockquote {
+  @apply border-l-4 border-pulse/50 pl-4 my-4 text-slate italic;
+}
+.prose-docs code:not(pre code) {
+  @apply font-mono bg-surface2 rounded px-1.5 py-0.5 text-[13px];
+  color: #22976A;
+  border: 1px solid rgba(var(--glow-1),0.22);
+}
+html.light .prose-docs code:not(pre code) {
+  background: #FFFFFF;
+  color: #1A7A50;
+  border-color: #B6D9C7;
+}
+.prose-docs pre {
+  @apply rounded-xl border border-line overflow-x-auto my-5;
+  background: #0B0F1A !important;
+  box-shadow: 0 0 0 1px rgba(var(--glow-1),0.05), 0 4px 20px rgba(0,0,0,0.25);
+}
+html.light .prose-docs pre {
+  box-shadow: 0 0 0 1px rgba(15,23,42,0.05), 0 4px 18px rgba(15,23,42,0.08);
+}
+.prose-docs pre code { @apply text-[13px] leading-relaxed; }
+.prose-docs table  { @apply w-full text-sm border-collapse my-5; }
+.prose-docs thead  { @apply bg-surface2; }
+.prose-docs th     { @apply text-mist font-semibold text-left px-3 py-2 border border-line; }
+.prose-docs td     { @apply text-slate px-3 py-2 border border-line; }
+.prose-docs tr:hover td {
+  @apply bg-surface2/60;
+}
+
+/* Smooth per-section reveal as the reader scrolls through a doc page.
+   Applied via a small IntersectionObserver in DocPage.tsx, which adds
+   `.reveal-in` to each top-level element inside `.prose-docs`. */
+.prose-docs > * {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.prose-docs > *.reveal-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Callout blocks */
+.callout-info    { @apply border border-pulse/30 bg-pulse/5 rounded-xl px-4 py-3 mb-4; }
+.callout-warning { @apply border border-ember/30 bg-ember/5 rounded-xl px-4 py-3 mb-4; }
+.callout-error   { @apply border border-red-500/30 bg-red-500/5 rounded-xl px-4 py-3 mb-4; }
+.callout-tip     { @apply border border-green-500/30 bg-green-500/5 rounded-xl px-4 py-3 mb-4; }
+
+/* ── Highlight.js token overrides ── */
+.hljs-keyword  { color: #79c0ff !important; }
+.hljs-string   { color: #a5d6ff !important; }
+.hljs-comment  { color: #6b7a99 !important; font-style: italic; }
+.hljs-number   { color: #D97706 !important; }
+.hljs-built_in { color: #86EFAC !important; }
+.hljs-function { color: #d2a8ff !important; }

@@ -1,0 +1,188 @@
+---
+title: SELECT
+description: Query rows from one or more tables using projections, filtering, sorting, grouping, aggregates, joins, subqueries, and CTEs.
+sidebarTitle: SELECT
+---
+
+# SELECT
+
+Retrieves rows from one or more tables. `SELECT` is the primary mechanism for querying data in VyanaDB, supporting relational projections, complex predicate filtering, joins, common table expressions (CTEs), subqueries, aggregations, and native k-NN vector similarity search.
+
+---
+
+## Syntax
+
+```sql
+[WITH cte_name AS (select_statement) [, ...]]
+SELECT [DISTINCT] result_column [, ...]
+  [FROM table_or_subquery [join_clause ...]]
+  [WHERE expression]
+  [GROUP BY expression [, ...]]
+  [HAVING expression]
+  [UNION [ALL | DISTINCT] select_statement]
+  [ORDER BY ordering_term [ASC | DESC] [, ...]]
+  [LIMIT integer [OFFSET integer]];
+```
+
+---
+
+## Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| `cte_name` | Identifier | Temporary named result set defined in a `WITH` clause |
+| `DISTINCT` | Keyword | Removes duplicate rows from the final result set |
+| `result_column` | Expression, `*`, or `table.*` | Columns, expressions, arithmetic operations, or aggregate functions to return |
+| `table_or_subquery` | Identifier or `(SELECT ...)` | Source table (`schema.table` or `table`) or derived subquery in `FROM` |
+| `join_clause` | Join syntax | `[INNER | LEFT | RIGHT | FULL | CROSS] JOIN table ON condition` |
+| `expression` | Expression | Boolean filter expression, comparison, or arithmetic condition |
+| `ordering_term` | Column, expression, or vector distance | Sort key. Supports relational columns and vector distance expressions (`col <-> '[...]'`) |
+| `LIMIT` / `OFFSET` | Integer | Maximum rows to return and optional starting row offset |
+
+---
+
+## Basic Projections
+
+```sql
+-- Select all columns
+SELECT * FROM users;
+
+-- Select specific columns with aliases
+SELECT id, name AS full_name, email FROM users;
+
+-- Expressions and arithmetic in projections
+SELECT name, price, price * 1.08 AS price_with_tax FROM products;
+
+-- Deduplicated rows
+SELECT DISTINCT category FROM products;
+```
+
+---
+
+## Filtering with WHERE
+
+The `WHERE` clause filters rows prior to grouping or projection.
+
+```sql
+SELECT * FROM orders WHERE total > 100.0 AND status = 'COMPLETED';
+```
+
+### Supported Comparison Operators
+
+| Operator | Description | Example |
+|---|---|---|
+| `=`, `!=`, `<>` | Equality and inequality | `WHERE status = 'ACTIVE'` |
+| `<`, `>`, `<=`, `>=` | Relational order comparisons | `WHERE age >= 21` |
+| `BETWEEN ... AND ...` | Inclusive range check | `WHERE price BETWEEN 10 AND 50` |
+| `IN (...)`, `NOT IN (...)` | Membership test against list or subquery | `WHERE status IN ('NEW', 'PENDING')` |
+| `LIKE`, `NOT LIKE` | Case-sensitive pattern match (`%`, `_`) | `WHERE name LIKE 'A%'` |
+| `ILIKE`, `NOT ILIKE` | Case-insensitive pattern match | `WHERE email ILIKE '%@gmail.com'` |
+| `IS NULL`, `IS NOT NULL` | Null state validation | `WHERE deleted_at IS NULL` |
+| `AND`, `OR`, `NOT` | Logical conjunction, disjunction, negation | `WHERE active AND NOT suspended` |
+
+### Arithmetic Expressions in WHERE
+
+VyanaDB supports arithmetic expressions on either side of comparison operators:
+
+```sql
+SELECT * FROM products WHERE price - cost > 25.0;
+SELECT * FROM inventory WHERE qty * unit_price >= 1000.0;
+```
+
+---
+
+## Joins
+
+VyanaDB supports standard ANSI SQL joins across tables and schemas:
+
+```sql
+-- Inner Join
+SELECT o.id, o.order_date, c.name
+FROM orders AS o
+JOIN customers AS c ON o.customer_id = c.id;
+
+-- Left Outer Join
+SELECT c.name, o.total
+FROM customers AS c
+LEFT JOIN orders AS o ON c.id = o.customer_id;
+
+-- Right Outer Join
+SELECT o.id, c.name
+FROM customers AS c
+RIGHT JOIN orders AS o ON c.id = o.customer_id;
+
+-- Full Outer Join
+SELECT c.name, o.id
+FROM customers AS c
+FULL OUTER JOIN orders AS o ON c.id = o.customer_id;
+
+-- Cross Join
+SELECT p.name, c.name
+FROM products AS p
+CROSS JOIN categories AS c;
+```
+
+---
+
+## Grouping & Aggregates
+
+VyanaDB supports whole-table and grouped aggregations:
+
+```sql
+-- Whole table aggregation
+SELECT COUNT(*), AVG(salary), MIN(salary), MAX(salary) FROM employees;
+
+-- Grouped aggregation with HAVING filter
+SELECT department, COUNT(*) AS emp_count, AVG(salary) AS avg_sal
+FROM employees
+GROUP BY department
+HAVING COUNT(*) > 5;
+
+-- Aggregating arithmetic expressions
+SELECT department, SUM(hours * hourly_rate) AS total_payroll
+FROM timesheets
+GROUP BY department;
+```
+
+### Fast-Path Optimizations
+When a query executes `SELECT COUNT(*) FROM table;` or `SELECT COUNT(*) FROM table GROUP BY col;`, VyanaDB leverages the slotted metadata and `.cnt` cache files to return results without reading underlying data pages.
+
+---
+
+## Common Table Expressions (CTEs)
+
+Use `WITH` to structure complex queries into readable, temporary result sets:
+
+```sql
+WITH HighValueOrders AS (
+    SELECT customer_id, SUM(total) AS total_spent
+    FROM orders
+    GROUP BY customer_id
+    HAVING SUM(total) > 5000.0
+)
+SELECT c.name, h.total_spent
+FROM HighValueOrders AS h
+JOIN customers AS c ON h.customer_id = c.id
+ORDER BY h.total_spent DESC;
+```
+
+---
+
+## Vector Similarity Search (k-NN)
+
+Sort directly by vector distance to perform nearest-neighbor semantic search:
+
+```sql
+-- Euclidean (L2) distance
+SELECT id, title, embedding <-> '[0.12, 0.45, 0.98, 0.05]' AS distance
+FROM documents
+ORDER BY distance ASC
+LIMIT 5;
+
+-- Cosine distance with relational filtering
+SELECT id, title
+FROM documents
+WHERE category = 'technical'
+ORDER BY embedding <=> '[0.12, 0.45, 0.98, 0.05]'
+LIMIT 10;
+```

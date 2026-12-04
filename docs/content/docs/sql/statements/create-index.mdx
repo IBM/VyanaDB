@@ -1,0 +1,66 @@
+---
+title: CREATE INDEX
+description: Create B+ Tree secondary indexes to accelerate equality, range, BETWEEN, and IN lookups.
+sidebarTitle: CREATE INDEX
+---
+
+# CREATE INDEX
+
+Constructs a secondary B+ Tree index on one or more columns of a table. Indexes dramatically accelerate filtering in `WHERE` clauses by allowing the query planner to jump directly to matching page IDs rather than scanning all segment pages.
+
+---
+
+## Syntax
+
+```sql
+CREATE [UNIQUE] INDEX [IF NOT EXISTS] index_name
+ON [schema.]table_name (column_name [, ...]);
+```
+
+---
+
+## Parameters
+
+| Parameter | Description |
+|---|---|
+| `UNIQUE` | Enforces distinctness across indexed column values. Rejects insertions that introduce duplicate keys |
+| `IF NOT EXISTS` | Suppresses errors if an index with the same name already exists |
+| `index_name` | Name of the index structure stored in the catalog |
+| `schema.table_name` | Target table containing the indexed columns |
+| `column_name` | One or more column names forming the index key |
+
+---
+
+## Examples
+
+### Secondary B+ Tree Index
+
+```sql
+CREATE INDEX idx_users_email ON users (email);
+CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders (customer_id);
+```
+
+### Unique Index
+
+```sql
+CREATE UNIQUE INDEX idx_user_username ON users (username);
+```
+
+### Multi-Column Index
+
+```sql
+CREATE INDEX idx_orders_date_status ON orders (order_date, status);
+```
+
+---
+
+## Query Acceleration & Access Paths
+
+VyanaDB's query engine automatically consults B+ Tree indexes during `WHERE` clause evaluation via `index_page_ids_for_where`. The index subsystem resolves matching page identifiers for:
+
+- **Equality**: `WHERE email = 'alice@example.com'`
+- **Range Queries**: `WHERE created_at > 1718000000`, `WHERE price <= 99.50`
+- **Range Boundaries**: `WHERE age BETWEEN 18 AND 35`
+- **List Membership**: `WHERE id IN (101, 102, 103, 205)`
+
+By filtering at the page level, the storage buffer pool only loads and pins pages guaranteed to contain matching records, minimizing disk I/O and cache thrashing.

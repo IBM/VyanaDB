@@ -1,0 +1,150 @@
+---
+title: Users & Roles
+description: Manage users, roles, privileges, and row-level security policies with SQL statements.
+sidebarTitle: Users & Roles
+---
+
+# Users & Roles
+
+VyanaDB supports user and role management with fine-grained authorization via SQL statements. User passwords are stored as salted hashes (never in plaintext).
+
+The default superuser account `vyana` is created automatically on initial database startup and cannot be dropped.
+
+---
+
+## User Management
+
+### Creating Users
+
+```sql
+CREATE USER username WITH PASSWORD 'password'
+    [SUPERUSER]           -- Bypasses all authorization checks
+    [CREATEDB]            -- Permission to create databases/schemas
+    [CREATEROLE]          -- Permission to create roles
+    [NOLOGIN]             -- Prohibits authentication
+    [CONNECTION LIMIT n]; -- Max concurrent sessions (-1 = unlimited)
+```
+
+### Modifying & Dropping Users
+
+```sql
+ALTER USER alice WITH PASSWORD 'newpassword' SUPERUSER;
+DROP USER alice;
+```
+
+### Switching Active Session User
+
+```sql
+-- Switch active session user
+SET USER alice WITH PASSWORD 'secret123';
+
+-- Inspect current identity
+SELECT CURRENT_USER; -- Returns (current_user, roles)
+```
+
+---
+
+## Role Management
+
+Roles encapsulate sets of permissions and can be assigned directly to users:
+
+```sql
+-- Create and drop roles
+CREATE ROLE analyst DESCRIPTION 'Data analyst team';
+DROP ROLE analyst;
+
+-- Grant and revoke role memberships
+GRANT analyst TO alice;
+REVOKE analyst FROM alice;
+```
+
+---
+
+## Privilege Grants
+
+### 1. Table-Level Privileges
+
+```sql
+-- Grant specific operations
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE orders TO analyst;
+
+-- Wildcard table grants
+GRANT SELECT ON TABLE * TO readonly_role;            -- All tables in all schemas
+GRANT SELECT ON TABLE analytics.* TO analyst;        -- All tables in specific schema
+GRANT ALL ON TABLE public.users TO admin_role;
+
+-- Revoke permissions
+REVOKE DELETE ON TABLE orders FROM analyst;
+```
+
+### 2. Column-Level Privileges
+
+Restrict `SELECT` queries so that non-privileged users only see authorized columns:
+
+```sql
+GRANT SELECT (id, name, created_at) ON TABLE public.employees TO hr_viewer;
+```
+
+When a user with `hr_viewer` role queries `SELECT * FROM employees`, unauthorized columns (e.g. `salary`) are automatically omitted.
+
+### 3. Row-Level Visibility Policies
+
+Attach dynamic predicate filters to roles on tables:
+
+```sql
+-- Filter rows dynamically
+GRANT ROW POLICY ON orders TO customer_role WHERE user_id = CURRENT_USER;
+GRANT ROW POLICY ON employees TO hr_role WHERE department = 'Engineering';
+
+-- Revoke row policy
+REVOKE ROW POLICY ON orders FROM customer_role;
+```
+
+---
+
+## System Catalog Tables
+
+Query security metadata using built-in catalog tables:
+
+```sql
+SELECT * FROM vy_user;         -- Users and authentication attributes
+SELECT * FROM vy_roles;        -- Defined roles
+SELECT * FROM vy_auth_members; -- User-to-role mappings
+SELECT * FROM vy_privileges;   -- Role-to-resource permission grants
+SELECT * FROM vy_row_policies; -- Active row-level security policies
+```
+
+---
+
+## Authentication & Password Hashing
+
+All passwords set via `CREATE USER` or `ALTER USER` are stored as a **salted hash** — a random UUID salt combined with multiple FNV-1a rounds. Passwords are never stored or logged in plaintext.
+
+- Failed authentication attempts return a generic error to prevent username enumeration.
+- Credentials are validated on every connection handshake.
+- The default superuser `vyana` is created at startup; change its password immediately in production:
+
+```sql
+ALTER USER vyana WITH PASSWORD 'YourStrongRandomPassword!';
+```
+
+---
+
+## Complete RBAC Workflow Example
+
+```sql
+-- 1. Create a user and role
+CREATE USER analyst_user WITH PASSWORD 'SecurePass123!';
+CREATE ROLE reporting_role DESCRIPTION 'Financial reporting team';
+
+-- 2. Configure permissions
+GRANT SELECT ON TABLE public.* TO reporting_role;
+GRANT SELECT (order_id, amount, status) ON TABLE public.orders TO reporting_role;
+GRANT ROW POLICY ON public.orders TO reporting_role WHERE status != 'deleted';
+
+-- 3. Assign role to user
+GRANT reporting_role TO analyst_user;
+
+-- 4. Verify in catalog
+SELECT * FROM vy_privileges;
+```

@@ -1,0 +1,66 @@
+---
+title: Schemas
+description: Schema management, dotted table notation, and search path resolution in VyanaDB.
+sidebarTitle: Schemas
+---
+
+# Schemas
+
+VyanaDB supports **schemas**. Every table belongs to a schema; the default schema is `public`.
+
+---
+
+## Overview & Rules
+
+- The `public` schema always exists by default and cannot be dropped.
+- Unqualified table names (e.g. `users`) automatically resolve to the current active session schema.
+- Qualified table names use dotted syntax: `schema_name.table_name`.
+- `DROP SCHEMA name` (RESTRICT) fails if tables exist within the schema.
+- `DROP SCHEMA name CASCADE` recursively removes all tables belonging to the schema.
+
+---
+
+## Schema DDL Commands
+
+```sql
+-- Create a new schema
+CREATE SCHEMA analytics;
+CREATE SCHEMA IF NOT EXISTS reporting;
+
+-- Switch the active search schema for this session
+SET SCHEMA analytics;
+-- Or use search_path syntax
+SET search_path = analytics;
+
+-- Create tables in specific schemas
+CREATE TABLE analytics.events (
+    id BIGINT PRIMARY KEY,
+    name TEXT,
+    ts TIMESTAMP
+);
+
+-- Access with unqualified name when active schema is set:
+SELECT * FROM events; -- Resolves to analytics.events
+
+-- Rename schema
+ALTER SCHEMA analytics RENAME TO data_warehouse;
+
+-- Drop schema
+DROP SCHEMA reporting;             -- Fails if tables exist
+DROP SCHEMA data_warehouse CASCADE;-- Drops schema and all tables within it
+```
+
+---
+
+## Schema Inspection
+
+```sql
+-- List all schemas in the database (current schema marked)
+SHOW SCHEMAS;
+
+-- List tables in the current active schema
+SHOW TABLES;
+
+-- List tables in a specific schema
+SHOW TABLES IN analytics;
+```

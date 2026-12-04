@@ -1,0 +1,104 @@
+---
+title: Rust (Embedded & TCP)
+description: Link VyanaDB directly into Rust applications as an embedded library or connect over TCP.
+sidebarTitle: Rust
+---
+
+# Rust Client & Embedded Engine
+
+VyanaDB can be embedded directly into your Rust service as a memory-safe, in-process database engine, or accessed remotely over TCP.
+
+---
+
+## Embedded Mode
+
+In embedded mode, your application links directly against the `vyanadb` crate. Queries execute in-process without network serialization overhead.
+
+### Cargo.toml
+
+Add VyanaDB to your dependencies:
+
+```toml
+[dependencies]
+vyanadb = { path = "../vyanadb" } # or git repository
+anyhow  = "1"
+```
+
+### Basic Embedded Example
+
+```rust
+use std::path::Path;
+use vyanadb::config::VyanaConfig;
+use vyanadb::engine::Engine;
+
+fn main() -> anyhow::Result<()> {
+    let data_dir = Path::new("./mydb");
+    
+    // Load config or use dev profile preset
+    let config = VyanaConfig::from_data_dir(data_dir, Some("dev"))?;
+    
+    // Open database engine
+    let mut engine = Engine::open_with_config(data_dir, &config)?;
+    
+    // Execute DDL
+    engine.execute("CREATE TABLE IF NOT EXISTS users (id SERIAL PRIMARY KEY, name TEXT, email TEXT UNIQUE);")?;
+    
+    // Insert records
+    engine.execute("INSERT INTO users (name, email) VALUES ('Alice', 'alice@example.com');")?;
+    
+    // Query records
+    let result = engine.execute("SELECT id, name, email FROM users;")?;
+    
+    println!("Columns: {:?}", result.select_columns);
+    for row in result.rows {
+        println!("User: id={}, name={}, email={}", row[0], row[1], row[2]);
+    }
+    
+    Ok(())
+}
+```
+
+---
+
+## Transactions in Rust
+
+```rust
+// Explicit transaction block
+engine.execute("BEGIN;")?;
+
+let res1 = engine.execute("UPDATE accounts SET balance = balance - 100 WHERE id = 1;");
+let res2 = engine.execute("UPDATE accounts SET balance = balance + 100 WHERE id = 2;");
+
+if res1.is_ok() && res2.is_ok() {
+    engine.execute("COMMIT;")?;
+    println!("Transaction committed successfully.");
+} else {
+    engine.execute("ROLLBACK;")?;
+    println!("Transaction rolled back.");
+}
+```
+
+---
+
+## Multi-Threaded Engine Access
+
+To share the engine across multiple async tasks or threads, wrap the `Engine` instance in `Arc<Mutex<Engine>>`:
+
+```rust
+use std::sync::{Arc, Mutex};
+use std::thread;
+
+let engine = Arc::new(Mutex::new(Engine::open_with_config(data_dir, &config)?));
+
+let handles: Vec<_> = (0..4).map(|i| {
+    let eng = Arc::clone(&engine);
+    thread::spawn(move || {
+        let mut guard = eng.lock().unwrap();
+        guard.execute(&format!("INSERT INTO telemetry (worker) VALUES ({});", i)).unwrap();
+    })
+}).collect();
+
+for h in handles {
+    h.join().unwrap();
+}
+```

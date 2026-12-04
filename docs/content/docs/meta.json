@@ -1,0 +1,18 @@
+{
+  "title": "Documentation",
+  "pages": [
+    "index",
+    "installation",
+    "quick-start",
+    "configuration",
+    "cli-reference",
+    "---",
+    "sql",
+    "---",
+    "connectivity",
+    "---",
+    "security",
+    "---",
+    "operations"
+  ]
+}

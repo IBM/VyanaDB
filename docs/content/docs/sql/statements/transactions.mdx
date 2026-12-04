@@ -1,0 +1,76 @@
+---
+title: Transactions
+description: Control atomic units of work with BEGIN, COMMIT, ROLLBACK, and Write-Ahead Log (WAL) persistence.
+sidebarTitle: Transactions
+---
+
+# Transactions
+
+Transactions allow multiple SQL statements to be executed as an atomic, isolated, and durable unit of work. VyanaDB provides full ACID guarantees backed by a Write-Ahead Log (WAL).
+
+---
+
+## Syntax
+
+```sql
+-- Start an explicit transaction block (BEGIN or START)
+BEGIN [TRANSACTION];
+START [TRANSACTION];
+
+-- Commit all changes made in the transaction
+COMMIT [TRANSACTION];
+
+-- Abort transaction and restore pre-transaction state
+ROLLBACK [TRANSACTION];
+```
+
+---
+
+## Transaction Lifecycle
+
+By default, every individual statement outside an explicit transaction block executes in an **implicit auto-commit transaction**. When wrapping operations in `BEGIN ... COMMIT`:
+
+1. **BEGIN / START**: Initializes a transactional boundary on the current session and records a starting Log Sequence Number (LSN).
+2. **Operations**: DDL and DML operations execute in memory and log change records to `wal/wal_records.bin`.
+3. **COMMIT**: Flushes the WAL log buffers to disk with `fsync`, ensuring on-disk durability. Dirty buffer pool pages are subsequently synced. All changes become permanent and visible.
+4. **ROLLBACK**: Restores before-images (undo log) into the buffer pool, clears newly inserted pages, and reverses secondary index entries in reverse order, restoring the database state prior to `BEGIN`.
+
+---
+
+## Examples
+
+### Successful Transaction
+
+```sql
+BEGIN;
+
+-- Transfer balance between accounts
+UPDATE accounts SET balance = balance - 500.00 WHERE account_id = 'ACC-01';
+UPDATE accounts SET balance = balance + 500.00 WHERE account_id = 'ACC-02';
+
+-- Record ledger entry
+INSERT INTO ledger (source, target, amount, timestamp)
+VALUES ('ACC-01', 'ACC-02', 500.00, 1718000000);
+
+COMMIT;
+```
+
+### Aborting on Failure
+
+```sql
+BEGIN;
+
+INSERT INTO inventory_log (item_id, delta) VALUES (901, -10);
+
+-- Condition check fails or error occurs
+ROLLBACK;
+```
+
+---
+
+## Durability & Checkpointing
+
+VyanaDB balances high write throughput with strict durability:
+- **`wal_fsync_ms`**: Background thread flushes WAL buffers periodically (default: `200` ms). Set to `0` to disable the background periodic flush thread.
+- **`wal_checkpoint_every`**: Automatically writes a checkpoint record and truncates pre-checkpoint records every N operations (default: `100000` records).
+- **Crash Recovery**: On startup after an unclean shutdown, VyanaDB scans `wal/wal_records.bin` from the last recorded checkpoint offset and recovers all active and committed operations.

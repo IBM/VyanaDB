@@ -1,0 +1,68 @@
+---
+title: Bulk Loading
+description: High-performance parallel CSV, JSON, and JSONL data ingestion via LOAD DATA INFILE.
+---
+
+VyanaDB provides high-performance data ingestion using the `LOAD DATA INFILE` command.
+
+## Syntax
+
+```sql
+LOAD DATA INFILE 'path/to/file.csv' INTO TABLE [schema.]table
+    [FIELDS TERMINATED BY ',']
+    [NULL DEFINED AS '']
+    [IGNORE 1 LINES];
+```
+
+---
+
+## Supported Formats
+
+### 1. CSV (Parallel Ingestion)
+
+CSV files larger than `load_shard_floor_mb` (default: 64 MB) are automatically partitioned across multiple worker threads using Rayon byte-offset chunking:
+
+```sql
+-- Standard CSV loading with headers ignored
+LOAD DATA INFILE 'data/users.csv' INTO TABLE users
+    FIELDS TERMINATED BY ','
+    IGNORE 1 LINES;
+
+-- TSV (Tab-Separated Values)
+LOAD DATA INFILE 'data/logs.tsv' INTO TABLE logs
+    FIELDS TERMINATED BY '\t';
+```
+
+### 2. JSON
+
+Imports JSON files containing an array of objects:
+
+```sql
+LOAD DATA INFILE 'data/products.json' INTO TABLE products;
+```
+
+### 3. JSONL (JSON Lines)
+
+Imports newline-delimited JSON objects (one JSON record per line):
+
+```sql
+LOAD DATA INFILE 'data/events.jsonl' INTO TABLE events;
+```
+
+---
+
+## Performance & Tuning
+
+Configure bulk load concurrency in `vyanadb.config`:
+
+```ini
+[storage]
+load_workers        = 0        # 0 = auto (detects CPU cores / 2)
+max_load_workers    = 0        # 0 = no limit
+load_shard_floor_mb = 64       # Minimum file size (MB) to trigger parallel sharding
+load_batch_size     = 100000   # Rows buffered in memory before page commit
+```
+
+### Ingestion Tips:
+- **Indexes**: For massive bulk loads into empty tables, create B+ tree indexes *after* loading data to avoid per-row index insertion overhead.
+- **Batching**: `load_batch_size` dictates memory allocation per chunk. Increase for higher throughput on systems with ample RAM.

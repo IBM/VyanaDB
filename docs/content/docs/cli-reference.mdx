@@ -1,0 +1,78 @@
+---
+title: CLI Reference
+description: Command-line arguments and flags supported by the vyanadb binary.
+---
+
+## Synopsis
+
+```bash
+# Local Modes (require --data-dir)
+vyanadb --data-dir <dir>                                # Interactive REPL
+vyanadb --data-dir <dir> --query "SQL"                  # Single query
+vyanadb --data-dir <dir> --file script.sql              # Script file execution
+vyanadb --data-dir <dir> --server [--host H] [--port P] # TCP server daemon
+
+# Client Modes (connect to running server, no --data-dir required)
+vyanadb --host 127.0.0.1 --port 8926 --query "SQL"      # Client query
+vyanadb --host 127.0.0.1 --port 8926 --file script.sql  # Client script execution
+
+# Telemetry Collector Mode
+vyanadb --telemetry-collector --addr <host:port> --data-dir <dir>
+```
+
+---
+
+## Command-Line Arguments
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--data-dir <path>` | Path | *(required for local)* | Path to database data directory |
+| `--query <sql>` | String | — | Run a single statement non-interactively and exit |
+| `--file <path>` | Path | — | Execute a `.sql` script non-interactively and exit |
+| `--server` | Boolean | `false` | Run as pure TCP daemon (no REPL) |
+| `--host <addr>` | String | `127.0.0.1` | Bind address (server mode) or target host (client mode) |
+| `--port <n>` | Integer | `8926` | TCP port (server mode or client mode) |
+| `--database <name>` | String | `vyanadb` | Logical database name in greeting |
+| `--storage <backend>` | String | `local` | Storage backend: `local` or `s3` |
+| `--segment-size <size>` | String | `large` | Segment size preset: `dev` (32 MB) · `medium` (128 MB) · `large` (512 MB) |
+| `--buffer-pool-size <n>`| Integer | `50000` | Buffer pool page capacity (pages × 8 KB) |
+| `--cache-size <n>` | Integer | `100000` | Segment cache entry capacity |
+| `--mode <name>` | String | — | Named config section to overlay (`dev`, `prod`, or custom section) |
+| `--cos-endpoint <url>` | String | — | S3 / IBM COS endpoint URL (required when `--storage s3`) |
+| `--aws-access-key <key>`| String | — | HMAC Access Key ID (required when `--storage s3`) |
+| `--aws-secret-key <key>`| String | — | HMAC Secret Access Key (required when `--storage s3`) |
+| `--bucket <name>` | String | — | Remote bucket name (required when `--storage s3`) |
+| `--region <name>` | String | `us-south` | S3 region / COS location constraint |
+| `--telemetry-collector` | Boolean | `false` | Run the HTTP ingest + query telemetry collector server |
+| `--addr <host:port>` | String | `:9877` | Bind address for telemetry collector |
+| `--version`, `-V` | — | — | Print version and exit |
+| `--help`, `-h` | — | — | Show usage summary and exit |
+
+> **Note on Tuning Knobs:** Internal engine tuning parameters (`index_merge_width`, `index_sort_buf_mb`, `load_workers`, `load_shard_floor_mb`, `load_batch_size`, `wal_fsync_ms`, `wal_checkpoint_every`, `wal_flush_buf`, `log_dir`, `log_max_file_mb`) must be configured in `vyanadb.config`, not via CLI flags.
+
+---
+
+## Examples
+
+```bash
+# Start interactive REPL with dev profile
+vyanadb --data-dir ./data --mode dev
+
+# Run TCP server on all interfaces
+vyanadb --data-dir ./data --server --host 0.0.0.0 --port 8926
+
+# Execute SQL file against local data
+vyanadb --data-dir ./data --file ./seed.sql
+
+# Execute SQL query against running remote server
+vyanadb --host db.example.com --port 8926 --query "SELECT * FROM users;"
+
+# Connect to S3 / IBM COS storage backend
+vyanadb --data-dir ./data \
+  --storage s3 \
+  --bucket my-cos-bucket \
+  --region us-south \
+  --cos-endpoint https://s3.us-south.cloud-object-storage.appdomain.cloud \
+  --aws-access-key AKID... \
+  --aws-secret-key SECRET...
+```

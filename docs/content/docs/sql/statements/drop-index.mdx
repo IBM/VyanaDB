@@ -1,0 +1,46 @@
+---
+title: DROP INDEX
+description: Remove secondary B+ Tree indexes from the database catalog.
+sidebarTitle: DROP INDEX
+---
+
+# DROP INDEX
+
+Removes a secondary index from the database catalog and unlinks its on-disk B+ Tree structure.
+
+---
+
+## Syntax
+
+```sql
+DROP INDEX [IF EXISTS] [schema.]index_name;
+```
+
+---
+
+## Parameters
+
+| Parameter | Description |
+|---|---|
+| `IF EXISTS` | Suppresses errors if the specified index does not exist |
+| `schema.index_name` | Name of the index to delete |
+
+---
+
+## Examples
+
+```sql
+-- Drop secondary index
+DROP INDEX idx_users_email;
+
+-- Drop index with existence check
+DROP INDEX IF EXISTS idx_orders_customer;
+```
+
+---
+
+## Operational Details
+
+- Dropping an index immediately removes the index descriptor from the catalog.
+- Subsequent queries filter records using full-table scans or remaining alternative indexes.
+- Dropping an index does not alter or lock the underlying table data.

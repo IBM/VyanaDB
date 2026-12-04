@@ -1,0 +1,9 @@
+{
+  "title": "SQL & Data",
+  "pages": [
+    "sql-support",
+    "data-types",
+    "vector-search",
+    "bulk-loading"
+  ]
+}

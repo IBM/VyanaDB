@@ -1,0 +1,136 @@
+---
+title: Quick Start
+description: Get up and running with VyanaDB interactive REPL, single queries, script execution, TCP server, and client modes.
+---
+
+## 1. Interactive REPL
+
+Start an interactive SQL session by specifying a data directory:
+
+```bash
+vyanadb --data-dir ./mydb
+```
+
+```
+ ██╗   ██╗██╗   ██╗ █████╗ ███╗   ██╗ █████╗ ██████╗ ██████╗
+ ██║   ██║╚██╗ ██╔╝██╔══██╗████╗  ██║██╔══██╗██╔══██╗██╔══██╗
+ ██║   ██║ ╚████╔╝ ███████║██╔██╗ ██║███████║██║  ██║██████╔╝
+ ╚██╗ ██╔╝  ╚██╔╝  ██╔══██║██║╚██╗██║██╔══██║██║  ██║██╔══██╗
+  ╚████╔╝    ██║   ██║  ██║██║ ╚████║██║  ██║██████╔╝██████╔╝
+   ╚═══╝     ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝  ╚═╝╚═════╝ ╚═════╝
+                                              v0.1.0
+
+ ┌─────────────────────────────────────────────────────────┐
+ │  data-dir        ./mydb                                  │
+ │  storage         local                                   │
+ │  segment-size    large   (512 MB)                        │
+ │  buffer-pool     50,000 pages  (~390 MB)                 │
+ │  cache-size      100000 segments                         │
+ └─────────────────────────────────────────────────────────┘
+
+  Type 'help' for help, 'exit' to quit.
+  End statements with ';'. UP/DOWN arrows navigate history.
+
+vysql> CREATE TABLE users (id INTEGER PRIMARY KEY, name VARCHAR(100), email TEXT);
+vysql> INSERT INTO users VALUES (1, 'Alice', 'alice@example.com');
+vysql> SELECT * FROM users;
+  id  │  name   │  email
+  ────┼─────────┼───────────────────
+  1   │  Alice  │  alice@example.com
+  ✓  1 row(s)
+vysql> exit
+```
+
+---
+
+## 2. Single Query Mode
+
+Execute a single SQL statement directly and exit:
+
+```bash
+vyanadb --data-dir ./mydb --query "SELECT * FROM users;"
+```
+
+---
+
+## 3. Script File Mode
+
+Execute a `.sql` script file with multiple statements:
+
+```bash
+vyanadb --data-dir ./mydb --file ./seed.sql
+```
+
+Script files support:
+- Multiple `;`-terminated statements
+- Multi-line statements
+- Line comments (`--`) and block comments (`/* */`)
+- Semicolons inside quoted strings
+- Execution continues after a failed statement
+
+---
+
+## 4. TCP Server Mode
+
+Run VyanaDB as a high-concurrency TCP server daemon:
+
+```bash
+# Via CLI flag
+vyanadb --data-dir ./mydb --server --host 0.0.0.0 --port 8926
+
+# Or configure in <data-dir>/vyanadb.config:
+#   server = true
+#   host   = 0.0.0.0
+#   port   = 8926
+vyanadb --data-dir ./mydb
+```
+
+VyanaDB spawns a dedicated worker thread per TCP connection. The engine mutex is held only per-statement during execution.
+
+---
+
+## 5. Client Mode (Connect to Server)
+
+Connect to a running VyanaDB TCP server without specifying a local `--data-dir`:
+
+```bash
+# Run a single query against a remote server
+vyanadb --host 127.0.0.1 --port 8926 --query "SHOW TABLES;"
+
+# Run a script file against a remote server
+vyanadb --host 127.0.0.1 --port 8926 --file ./seed.sql
+```
+
+Client mode outputs one JSON line per statement:
+
+```json
+{"success":true,"message":"3 row(s) returned","rows_affected":3,"rows":[{"id":"1","name":"Alice"}]}
+```
+
+---
+
+## 6. Wire Protocol
+
+VyanaDB uses a clean, line-delimited TCP protocol:
+
+```
+Server → "VYANADB/1 OK <database>\n"
+Client → "<SQL statement ending with ;>\n"
+Server → {"success":bool,"message":"...","rows_affected":N,"rows":[...]}\n
+Client → "QUIT\n"   (graceful close)
+Client → "PING;\n"  → {"success":true,"message":"PONG",...}
+```
+
+---
+
+## 7. Web UI & MCP Server
+
+Enable the browser shell and AI tools in `vyanadb.config`:
+
+```ini
+web_ui      = true
+web_ui_port = 8081      # Browser SQL shell at http://localhost:8081
+
+mcp         = true
+mcp_port    = 8080      # MCP endpoint at http://localhost:8080/vyana_mcp
+```

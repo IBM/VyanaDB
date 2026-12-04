@@ -1,0 +1,97 @@
+---
+title: INSERT
+description: Insert single or multi-row records into tables with constraint enforcement and atomic batch commits.
+sidebarTitle: INSERT
+---
+
+# INSERT
+
+Inserts new rows into a specified table. VyanaDB supports single-row and high-throughput multi-row batch inserts with full constraint verification (`PRIMARY KEY`, `UNIQUE`, `NOT NULL`, `CHECK`, and `FOREIGN KEY REFERENCES`).
+
+---
+
+## Syntax
+
+```sql
+INSERT INTO [schema.]table_name [(column_name [, ...])]
+VALUES (expression [, ...]) [, (expression [, ...]) ...];
+```
+
+---
+
+## Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| `schema.table_name` | Identifier | Target table name, optionally qualified with schema name |
+| `column_name` | Identifier | Comma-delimited list of target column names. Unspecified columns receive their `DEFAULT` value or `NULL` |
+| `expression` | Expression / Literal | Values to insert corresponding to the column list |
+
+---
+
+## Basic Usage
+
+### Inserting All Columns
+
+When omitting the column list, values must be provided in the exact order columns were defined:
+
+```sql
+INSERT INTO users VALUES (1, 'Alice Smith', 'alice@example.com', TRUE);
+```
+
+### Specifying Target Columns
+
+```sql
+INSERT INTO users (name, email) VALUES ('Bob Jones', 'bob@example.com');
+```
+
+---
+
+## Multi-Row Batch Inserts
+
+VyanaDB processes multi-row `VALUES` clauses efficiently in a single operation:
+
+```sql
+INSERT INTO metrics (sensor_id, temperature, humidity) VALUES
+    (101, 22.4, 45.1),
+    (102, 23.1, 48.0),
+    (103, 21.8, 44.5),
+    (104, 24.0, 50.2);
+```
+
+---
+
+## Constraint Enforcement & Atomicity
+
+VyanaDB enforces relational constraints during execution:
+
+1. **PRIMARY KEY & UNIQUE**:
+   - Before writing to slotted pages, the engine validates that the primary key does not already exist.
+   - Intra-batch duplicates are detected in-flight.
+2. **NOT NULL Validation**:
+   - Rejects rows with missing or `NULL` values for columns declared `NOT NULL`.
+3. **CHECK Constraints**:
+   - Evaluates boolean expressions (e.g. `CHECK (price > 0)`). Rows failing evaluation are rejected.
+4. **FOREIGN KEY Referential Integrity**:
+   - Verifies that referenced parent keys exist before child rows are stored.
+
+> [!IMPORTANT]
+> **Atomic Batch Commits**: Multi-row `INSERT` operations are fully atomic. If any single row in a batch fails a constraint check (e.g., duplicate primary key or missing foreign key), the entire batch is rejected and rolled back without partial writes.
+
+---
+
+## Inserting Vector Embeddings
+
+Columns declared as `VECTOR(n)` accept bracketed float array strings:
+
+```sql
+CREATE TABLE document_store (
+    id         SERIAL PRIMARY KEY,
+    title      TEXT NOT NULL,
+    embedding  VECTOR(4) NOT NULL
+);
+
+INSERT INTO document_store (title, embedding) VALUES
+    ('System Internals', '[0.12, 0.95, 0.43, 0.08]'),
+    ('Vector Search',    '[0.88, 0.22, 0.65, 0.31]');
+```

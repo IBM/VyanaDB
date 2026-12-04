@@ -1,0 +1,86 @@
+---
+title: JDBC Driver & DBeaver
+description: Type 4 pure Java JDBC driver and graphical database administration with DBeaver.
+---
+
+VyanaDB provides an official **Type 4 pure Java JDBC driver** (`com.vyanadb.jdbc.VyanaDriver`) for connecting Java applications, IDEs, BI tools, and DBeaver.
+
+## Driver Characteristics
+
+| Property | Value |
+|---|---|
+| **Driver Type** | Type 4 — Pure Java |
+| **Protocol** | VyanaDB native line-delimited TCP / JSON wire protocol |
+| **JDBC Version** | 4.2 |
+| **Java Requirement** | Java 11+ |
+| **Dependencies** | None (zero third-party dependencies) |
+| **JAR Size** | ~41 KB |
+
+---
+
+## Connection URL Format
+
+```
+jdbc:vyanadb://<host>:<port>[/<database>]
+```
+
+Example:
+```
+jdbc:vyanadb://127.0.0.1:8926/vyanadb
+```
+
+---
+
+## Obtaining the JDBC Driver
+
+The JDBC JAR is included **only** in the VyanaDB tar distribution
+(`jdbc/jar/vyanadb-jdbc-0.1.0.jar`). Download the latest release from the
+[VyanaDB GitHub Releases](https://github.com/ibm/vyanadb/releases) page.
+
+---
+
+## Java Application Example
+
+```java
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
+
+public class Main {
+    public static void main(String[] args) throws Exception {
+        String url = "jdbc:vyanadb://127.0.0.1:8926/vyanadb";
+        
+        try (Connection conn = DriverManager.getConnection(url);
+             Statement stmt = conn.createStatement()) {
+            
+            stmt.executeUpdate("CREATE TABLE users (id INT PRIMARY KEY, name VARCHAR(50));");
+            stmt.executeUpdate("INSERT INTO users VALUES (1, 'Alice'), (2, 'Bob');");
+            
+            try (ResultSet rs = stmt.executeQuery("SELECT * FROM users;")) {
+                while (rs.next()) {
+                    System.out.println("ID: " + rs.getInt("id") + ", Name: " + rs.getString("name"));
+                }
+            }
+        }
+    }
+}
+```
+
+---
+
+## DBeaver Setup Guide
+
+1. Start VyanaDB in server mode:
+   ```bash
+   vyanadb --data-dir ./data --server --host 0.0.0.0 --port 8926
+   ```
+2. Open **DBeaver** → Navigate to **Database** → **Driver Manager** → Click **New**.
+3. Configure driver settings:
+   - **Driver Name**: `VyanaDB`
+   - **Class Name**: `com.vyanadb.jdbc.VyanaDriver`
+   - **URL Template**: `jdbc:vyanadb://{host}:{port}/{database}`
+   - **Default Port**: `8926`
+4. In the **Libraries** tab, click **Add File** and select `jdbc/jar/vyanadb-jdbc-0.1.0.jar`.
+5. Save the driver, then create a new Connection using the **VyanaDB** driver.
+6. Connect and open the SQL Editor to start executing queries.

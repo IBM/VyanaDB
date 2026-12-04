@@ -1,0 +1,58 @@
+---
+title: Network & Transport Security
+description: TCP server connectivity, wire protocol transport, network isolation, and TLS encryption options.
+---
+
+VyanaDB provides a multi-threaded TCP server designed for direct connections from clients, applications, and drivers.
+
+## Connection Architecture
+
+| Connection Channel | Default Port | Transport Protocol |
+|---|---|---|
+| **TCP SQL Server** | `8926` | Line-delimited SQL with JSON streaming responses |
+| **Browser Web UI** | `8081` | HTTP (Axum) with Leptos/WASM assets and REST endpoints |
+| **MCP Server** | `8080` | HTTP Model Context Protocol (`/vyana_mcp`) |
+
+---
+
+## Network Isolation & Best Practices
+
+1. **Local & Private Network Binding**:
+   By default, `vyanadb` binds to `127.0.0.1`. In production deployments, bind to a dedicated internal VPC or private subnet address rather than public interfaces.
+   ```bash
+   vyanadb --data-dir ./data --server --host 10.0.1.5 --port 8926
+   ```
+
+2. **Reverse Proxy & SSL Termination**:
+   For deployments exposing the Web UI or MCP server over public networks, terminate TLS using a reverse proxy (e.g., NGINX, Caddy, or Envoy):
+   ```nginx
+   server {
+       listen 443 ssl;
+       server_name db.internal.example.com;
+
+       ssl_certificate /etc/ssl/certs/db.crt;
+       ssl_certificate_key /etc/ssl/private/db.key;
+
+       location / {
+           proxy_pass http://127.0.0.1:8081;
+       }
+       location /vyana_mcp {
+           proxy_pass http://127.0.0.1:8080/vyana_mcp;
+       }
+   }
+   ```
+
+3. **SSH Port Forwarding / Tunneling**:
+   To securely connect DBeaver or remote scripts to a remote VyanaDB server over SSH:
+   ```bash
+   ssh -L 8926:127.0.0.1:8926 user@db-server.example.com
+   ```
+   Then connect your local JDBC driver or client to `jdbc:vyanadb://localhost:8926/vyanadb`.
+
+---
+
+## Wire Protocol Security
+
+- **Authentication Handshake**: Password verification is performed using salted hashes stored in the catalog.
+- **Connection Isolation**: Each TCP connection is handled in an isolated worker thread with session-scoped user credentials and schema resolution.
+- **Graceful Termination**: Clients can close sessions cleanly using the `QUIT` command.

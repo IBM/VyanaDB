@@ -1,0 +1,289 @@
+---
+title: VyanaDB Database Manual
+description: Comprehensive single-page manual covering architecture, SQL language, APIs, security, and internals.
+sidebarTitle: Database Manual
+---
+
+# VyanaDB Database Manual
+
+Welcome to the comprehensive VyanaDB manual. This reference provides an all-in-one technical guide covering VyanaDB's architecture, SQL dialect, storage engine, vector search capabilities, client APIs, and security model.
+
+---
+
+## Table of Contents
+
+1. [Introduction](#1-introduction)
+2. [Getting Started](#2-getting-started)
+3. [Architecture & Storage Engine](#3-architecture--storage-engine)
+4. [Transactions & Durability](#4-transactions--durability)
+5. [The SQL Language](#5-the-sql-language)
+   - [Schema & Table DDL](#schema--table-ddl)
+   - [Constraints](#constraints)
+   - [Queries & Projections (SELECT)](#queries--projections-select)
+   - [Data Modification (INSERT, UPDATE, DELETE)](#data-modification-insert-update-delete)
+   - [Secondary Indexes (B+ Tree)](#secondary-indexes-b-tree)
+   - [Physical Compaction (VACUUM)](#physical-compaction-vacuum)
+6. [Native Vector Search](#6-native-vector-search)
+7. [Bulk Data Loading](#7-bulk-data-loading)
+8. [Connectivity & APIs](#8-connectivity--apis)
+   - [TCP Wire Protocol](#tcp-wire-protocol)
+   - [Embedded Rust API](#embedded-rust-api)
+   - [Model Context Protocol (MCP)](#model-context-protocol-mcp)
+   - [Web UI & REST API](#web-ui--rest-api)
+   - [Java / JDBC](#java--jdbc)
+9. [Security, RBAC & Row Policies](#9-security-rbac--row-policies)
+10. [Configuration Reference](#10-configuration-reference)
+
+---
+
+## 1. Introduction
+
+**VyanaDB** is a lightweight, pure-Rust SQL and vector database engine. It provides:
+- **Zero-Dependency Single Binary**: Statically linked, memory-safe, with no external C dependencies or runtime services.
+- **Embedded or Networked**: Operates as an in-process library (sub-microsecond local queries) or as a high-concurrency TCP daemon.
+- **Transactional Slotted Storage**: Fixed 8 KB slotted pages with Write-Ahead Logging (WAL) and B+ tree index acceleration.
+- **Native Vector Engine**: High-dimensional `VECTOR(n)` embeddings with Euclidean, Cosine, and Inner Product distance operators.
+- **AI-Native Interface**: Embedded Model Context Protocol (MCP) HTTP server for autonomous AI agents and IDEs.
+
+---
+
+## 2. Getting Started
+
+### Installation & Launch
+
+```bash
+# Build from source
+cargo build --release
+
+# Start an interactive REPL
+vyanadb --data-dir ./mydb
+
+# Start a multi-threaded TCP server
+vyanadb --data-dir ./mydb --server --host 0.0.0.0 --port 8926
+```
+
+### Basic REPL Commands
+
+- `SHOW SCHEMAS;` — List active schemas
+- `SHOW TABLES;` — List tables in current schema
+- `DESCRIBE table_name;` — View columns, types, nullability, and indexes
+- `SET SCHEMA analytics;` — Switch active schema
+- `\q` or `EXIT;` — Exit interactive shell
+
+---
+
+## 3. Architecture & Storage Engine
+
+VyanaDB organizes persistent storage into page frames and segment files:
+
+- **Slotted Pages (8 KB)**: Records are stored in fixed-size 8 KB page frames. Each page features a slot directory at the header pointing to variable-length record payloads.
+- **Segment Allocator**: Data pages are grouped into contiguous segment files. Sizes are configurable via mode profiles:
+  - `dev`: 32 MB per segment
+  - `medium`: 128 MB per segment
+  - `large`: 512 MB per segment
+- **LRU Buffer Pool**: Active pages are cached in memory using a Least Recently Used (LRU) buffer pool with atomic pin/unpin guards.
+- **Catalog Store**: Table schemas and constraints persist in `catalog.json` via atomic write-then-rename operations.
+
+---
+
+## 4. Transactions & Durability
+
+VyanaDB implements strict ACID transaction semantics:
+
+```sql
+BEGIN;
+UPDATE accounts SET balance = balance - 100 WHERE id = 1;
+UPDATE accounts SET balance = balance + 100 WHERE id = 2;
+COMMIT;
+```
+
+- **Write-Ahead Log (WAL)**: All modifications append to `wal/wal.log` before pages are flushed to segments.
+- **Crash Recovery**: On startup, VyanaDB replays committed WAL frames from the last checkpoint to reconstruct uncheckpointed writes.
+- **Rollback Mechanics**: Executing `ROLLBACK` reverts uncommitted in-memory page frames and undoes secondary index insertions.
+
+---
+
+## 5. The SQL Language
+
+### Schema & Table DDL
+
+```sql
+CREATE SCHEMA IF NOT EXISTS analytics;
+
+CREATE TABLE analytics.events (
+    id         BIGSERIAL PRIMARY KEY,
+    event_name VARCHAR(100) NOT NULL,
+    user_id    INTEGER NOT NULL,
+    payload    TEXT,
+    created_at TIMESTAMP
+);
+```
+
+### Constraints
+
+VyanaDB enforces relational constraints on `INSERT`, `UPDATE`, and `DELETE`:
+- `PRIMARY KEY`: Unique, non-null row identifier
+- `UNIQUE`: Enforces distinct column values
+- `NOT NULL`: Rejects null values
+- `CHECK (expr)`: Validates arbitrary boolean conditions
+- `FOREIGN KEY (col) REFERENCES parent(col)`: Prevents orphaned records
+
+### Queries & Projections (SELECT)
+
+```sql
+SELECT
+    e.user_id,
+    COUNT(*) AS total_events,
+    MAX(e.created_at) AS last_seen
+FROM analytics.events AS e
+WHERE e.event_name IN ('login', 'purchase')
+GROUP BY e.user_id
+HAVING COUNT(*) > 5
+ORDER BY total_events DESC
+LIMIT 50;
+```
+
+### Data Modification (INSERT, UPDATE, DELETE)
+
+```sql
+-- Multi-row batch insert
+INSERT INTO analytics.events (event_name, user_id) VALUES
+    ('signup', 101),
+    ('login',  101);
+
+-- Update with arithmetic
+UPDATE users SET login_count = login_count + 1 WHERE id = 101;
+
+-- Delete
+DELETE FROM sessions WHERE expires_at < 1718000000;
+```
+
+### Secondary Indexes (B+ Tree)
+
+```sql
+CREATE INDEX idx_events_user ON analytics.events (user_id);
+```
+
+Secondary B+ Tree indexes accelerate `=`, `<`, `<=`, `>`, `>=`, `BETWEEN`, and `IN` lookups by resolving matching pages before reading storage segments.
+
+### Physical Compaction (VACUUM)
+
+```sql
+VACUUM analytics.events;
+```
+
+Defragments slotted pages, discards tombstoned slots, and truncates unused trailing segment pages.
+
+---
+
+## 6. Native Vector Search
+
+Declare vector columns with `VECTOR(n)`:
+
+```sql
+CREATE TABLE knowledge_base (
+    id         UUID_V7 PRIMARY KEY,
+    title      TEXT NOT NULL,
+    embedding  VECTOR(1536) NOT NULL
+);
+
+INSERT INTO knowledge_base (title, embedding) VALUES
+    ('Architecture Overview', '[0.012, -0.451, 0.982, ...]');
+```
+
+### Distance Operators & k-NN
+
+| Metric | Operator | Function |
+|---|---|---|
+| Euclidean (L2) | `<->` | `l2_distance(col, query_vec)` |
+| Cosine Distance | `<=>` | `cosine_distance(col, query_vec)` |
+| Inner Product | `<#>` | `inner_product(col, query_vec)` |
+
+```sql
+-- Top 5 most semantically similar articles via Cosine Distance
+SELECT id, title, embedding <=> '[0.012, -0.451, ...]' AS dist
+FROM knowledge_base
+ORDER BY dist ASC
+LIMIT 5;
+```
+
+---
+
+## 7. Bulk Data Loading
+
+Ingest massive CSV, JSON, or JSONL datasets using multi-threaded parallel workers:
+
+```sql
+LOAD DATA INFILE 'data/transactions.csv' INTO TABLE transactions
+    FIELDS TERMINATED BY ','
+    IGNORE 1 LINES;
+```
+
+Files exceeding `load_shard_floor_mb` (default: 64 MB) are partitioned across worker threads for maximum throughput.
+
+---
+
+## 8. Connectivity & APIs
+
+### TCP Wire Protocol
+- Listen Port: `8926`
+- Server Handshake: `VYANADB/1 OK <database>\n`
+- Client Request: `<SQL>;\n`
+- Server Response: `{"success": true, "rows": [...]}\n`
+
+### Embedded Rust API
+```rust
+let config = VyanaConfig::from_data_dir(data_dir, Some("prod"))?;
+let mut engine = Engine::open_with_config(data_dir, &config)?;
+let result = engine.execute("SELECT * FROM users;")?;
+```
+
+### Model Context Protocol (MCP)
+- Endpoint: `http://localhost:8080/vyana_mcp`
+- Connect Claude Code: `claude mcp add vyanadb --transport sse http://127.0.0.1:8080/vyana_mcp`
+- Tools: `execute_sql`, `list_tables`, `describe_table`, `get_stats`, `list_system_info`
+
+### Java / JDBC
+- Driver: `com.vyanadb.jdbc.VyanaDriver`
+- Connection URL: `jdbc:vyanadb://localhost:8926/vyanadb`
+
+---
+
+## 9. Security, RBAC & Row Policies
+
+VyanaDB includes an integrated authentication and authorization subsystem:
+
+- **Superuser**: `vyana` (created during initial setup)
+- **Role Management**:
+  ```sql
+  CREATE ROLE reporting;
+  GRANT SELECT ON TABLE orders TO reporting;
+  CREATE USER analyst WITH PASSWORD 'secret';
+  GRANT reporting TO analyst;
+  ```
+- **Password Protection**: Passwords stored as salted hashes (never in plaintext).
+- **Row Visibility Policies**: Attach dynamic filter expressions to roles to limit visible rows.
+
+---
+
+## 10. Configuration Reference
+
+Configuration files reside at `<data-dir>/vyanadb.config`. Example production configuration:
+
+```ini
+mode                = prod
+host                = 0.0.0.0
+port                = 8926
+database            = vyanadb
+storage             = local
+segment_size        = large     # 512 MB
+buffer_pool_size    = 65536     # 512 MB LRU buffer cache
+wal_fsync_ms        = 50
+wal_checkpoint_every = 1000
+
+web_ui              = true
+web_ui_port         = 8081
+
+mcp                 = true
+mcp_port            = 8080
+```

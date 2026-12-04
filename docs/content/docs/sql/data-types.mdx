@@ -1,0 +1,78 @@
+---
+title: Data Types
+description: All supported data types in VyanaDB including integers, floats, strings, temporal, UUIDs, and VECTOR(n).
+---
+
+VyanaDB provides a comprehensive set of native data types for OLTP, analytical, and AI vector workflows.
+
+## Type Reference
+
+| Type | Aliases | Storage / Description |
+|------|---------|-----------------------|
+| `INTEGER` | `INT`, `INT4` | 32-bit signed integer |
+| `BIGINT` | `INT8` | 64-bit signed integer |
+| `SERIAL` | `SERIAL4` | Auto-incrementing 32-bit integer  |
+| `BIGSERIAL` | `SERIAL8` | Auto-incrementing 64-bit integer  |
+| `FLOAT` | `REAL` | 32-bit IEEE-754 floating point |
+| `DOUBLE` | `DOUBLE PRECISION` | 64-bit IEEE-754 floating point |
+| `NUMERIC` | `DECIMAL` | Fixed-point numeric value |
+| `VARCHAR(n)` | `CHARACTER VARYING` | Variable-length string with optional max length |
+| `TEXT` | `CLOB` | Unbounded UTF-8 text |
+| `BOOLEAN` | `BOOL` | True / False boolean |
+| `DATE` | — | Calendar date, stored as Unix timestamp seconds |
+| `TIMESTAMP` | — | Timestamp, stored as Unix nanoseconds |
+| `TIMESTAMPTZ` | `TIMESTAMP WITH TIME ZONE` | Timestamp with timezone |
+| `UUID` | — | 128-bit Universally Unique Identifier |
+| `UUID_V4` | — | Auto-generated random UUID v4 upon insertion |
+| `UUID_V7` | — | Auto-generated time-ordered UUID v7 upon insertion |
+| `VECTOR(n)` | — | Fixed-length array of `n` 32-bit floats (`f32`) for embeddings |
+| `BYTEA` | `BLOB`, `VARBINARY` | Raw binary byte array |
+
+---
+
+## VECTOR(n) Data Type
+
+The `VECTOR(n)` type stores fixed-dimension `f32` vectors directly inside database pages for similarity search and AI applications.
+
+```sql
+CREATE TABLE embeddings (
+    id        BIGINT PRIMARY KEY,
+    model     VARCHAR(50),
+    vec       VECTOR(384)
+);
+```
+
+### Vector Literals
+
+Vector values can be inserted using JSON-style arrays or comma-separated brackets:
+
+```sql
+INSERT INTO embeddings VALUES
+    (1, 'minilm', '[0.023, -0.412, 0.891, ...]');
+```
+
+Vector columns enforce dimensionality checks on insertion: attempting to insert a vector with the wrong number of elements returns a dimension mismatch error.
+
+---
+
+## UUID Types
+
+VyanaDB natively supports UUID generation at insert time:
+
+```sql
+CREATE TABLE sessions (
+    id         UUID_V7 PRIMARY KEY, -- Automatically generates time-ordered UUID v7
+    trace_id   UUID_V4,             -- Automatically generates random UUID v4
+    user_id    BIGINT
+);
+
+-- id and trace_id are populated automatically if omitted:
+INSERT INTO sessions (user_id) VALUES (42);
+```
+
+---
+
+## Temporal Types
+
+- **`DATE`**: Stored internally as 64-bit Unix seconds.
+- **`TIMESTAMP` / `TIMESTAMPTZ`**: Stored as 64-bit Unix nanoseconds for sub-microsecond precision.

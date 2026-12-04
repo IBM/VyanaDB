@@ -1,0 +1,59 @@
+---
+title: VyanaDB Documentation
+description: High-performance SQL database engine written in Rust for interactive use, TCP server deployments, and AI workloads.
+---
+
+VyanaDB is a **high-performance SQL database engine written in Rust**, designed for both interactive use and server deployments. It provides a full SQL interface backed by a segment-based storage engine, B+ tree indexes, a Write-Ahead Log (WAL) for crash recovery, and an LRU buffer pool for efficient page caching.
+
+It runs as a standalone interactive REPL, a non-interactive script executor, or a pure TCP SQL server — all from a single binary with zero external dependencies.
+
+## Why VyanaDB?
+
+| Feature | Description |
+|---|---|
+| **🦀 Pure Rust** | Memory-safe, fast, single statically-linked binary with zero dependencies |
+| **🗂️ Schemas** | `CREATE SCHEMA` / dotted `schema.table` names with `search_path` |
+| **⚡ Segment Storage** | Page-based slotted storage with configurable segment sizes (`dev` / `medium` / `large`) |
+| **📇 B+ Tree Indexes** | `CREATE INDEX` with automatic post-ALTER rebuild; accelerates equality, range, and `IN` lookups |
+| **🛡️ WAL & Transactions** | Write-Ahead Log with configurable fsync and checkpointing; full `BEGIN` / `COMMIT` / `ROLLBACK` |
+| **🔁 Interactive REPL** | Raw-mode line editor with command history, arrow keys, and multi-line SQL |
+| **🌐 TCP Server** | Pure daemon mode with per-connection threads; wire protocol with JSON row streaming |
+| **🖥️ Browser SQL Shell** | Optional embedded Web UI (Leptos/WASM + Swagger/REST) served at `http://<host>:<web_ui_port>/` |
+| **🤖 AI-Native & MCP** | Built-in Model Context Protocol server for Claude, Cursor, and LLM integrations |
+| **🔢 Vector Search** | Native `VECTOR(n)` type with L2 (`<->`), cosine (`<=>`), and inner-product (`<#>`) k-NN search |
+| **🔐 User Management** | Users, roles, table/column/row-level privileges, and row visibility policies |
+| **☁️ S3 / IBM COS Storage** | Pluggable remote storage backend with AWS Signature V4 |
+
+## Core Characteristics
+
+| Aspect | Value |
+|--------|-------|
+| Language | Rust 2021 edition |
+| Page size | 8 KB slotted pages |
+| Segment sizes | `dev` (32 MB) · `medium` (128 MB) · `large` (512 MB) |
+| Storage Backends | Local filesystem · IBM Cloud Object Storage · AWS S3 |
+| Transactions | WAL-backed, implicit auto-commit, explicit `BEGIN`/`COMMIT`/`ROLLBACK` |
+| Indexing | B+ Tree (point, range, `BETWEEN`, `IN`) |
+| Default TCP port | `8926` |
+| Default Web UI port | `8081` |
+| Default MCP port | `8080` |
+| Wire Protocol | Line-delimited SQL (`SQL;\n`), JSON response lines |
+| Default Superuser | `vyana` (created on first start) |
+
+## Quick Navigation
+
+- **[Installation](/docs/installation)** — Source build, pre-built binaries, release scripts, Docker / Podman
+- **[Quick Start](/docs/quick-start)** — Interactive REPL, single query, script file, TCP server, client mode
+- **[Configuration](/docs/configuration)** — `vyanadb.config`, CLI flags, mode presets (`dev` / `prod`)
+- **[CLI Reference](/docs/cli-reference)** — All command-line arguments accepted by `vyanadb`
+- **[Data Types](/docs/sql/data-types)** — Numeric, string, UUID v4/v7, temporal, bytea, and `VECTOR(n)`
+- **[Vector Search](/docs/sql/vector-search)** — `VECTOR(n)`, distance functions (`l2_distance`, `cosine_distance`, `inner_product`), operators
+- **[Bulk Loading](/docs/sql/bulk-loading)** — Parallel CSV loading via `LOAD DATA INFILE`, JSON, JSONL
+- **[Schemas](/docs/sql/statements/schemas)** — `CREATE SCHEMA`, dotted paths, `SET SCHEMA`, search path
+- **[JDBC & DBeaver](/docs/connectivity/jdbc-dbeaver)** — Pure Java Type 4 driver and DBeaver integration
+- **[MCP Server](/docs/connectivity/mcp)** — AI/LLM integration with Claude and Cursor via Model Context Protocol
+- **[Web UI](/docs/connectivity/web-ui)** — Leptos/WASM browser SQL shell and REST/Swagger API
+- **[Users & Roles](/docs/sql/statements/users-roles)** — Users, roles, table/column/row-level security
+- **[Storage & Durability](/docs/operations/storage-durability)** — Slotted pages, WAL, crash recovery, remote S3/COS storage
+- **[Architecture](/docs/operations/architecture)** — System pipeline, parser, executor, buffer pool, storage
+- **[Roadmap](/docs/operations/roadmap)** — Verified current features and upcoming milestones
