@@ -21,6 +21,7 @@ It runs as a standalone interactive REPL, a non-interactive script executor, or 
 | **🖥️ Browser SQL Shell** | Optional embedded Web UI (Leptos/WASM + Swagger/REST) served at `http://<host>:<web_ui_port>/` |
 | **🤖 AI-Native & MCP** | Built-in Model Context Protocol server for Claude, Cursor, and LLM integrations |
 | **🔢 Vector Search** | Native `VECTOR(n)` type with L2 (`<->`), cosine (`<=>`), and inner-product (`<#>`) k-NN search |
+| **📊 OLAP & Analytics** | Star/Snowflake schemas, multi-table joins, grouped aggregates with `HAVING`, CTE pipelines, set operations (`UNION ALL`), and vector distance aggregates |
 | **🔐 User Management** | Users, roles, table/column/row-level privileges, and row visibility policies |
 | **☁️ S3 / IBM COS / GCS Storage** | Pluggable remote storage backend with AWS Signature V4; works with Google Cloud Storage via HMAC keys |
 | **🔒 TLS 1.2 / 1.3** | Optional rustls-based encryption for the TCP server, Web UI and MCP server, with no plaintext fallback |
@@ -47,8 +48,9 @@ It runs as a standalone interactive REPL, a non-interactive script executor, or 
 - **[Quick Start](/docs/quick-start)** — Interactive REPL, single query, script file, TCP server, client mode
 - **[Configuration](/docs/configuration)** — `vyanadb.config`, CLI flags, mode presets (`dev` / `prod`)
 - **[CLI Reference](/docs/cli-reference)** — All command-line arguments accepted by `vyanadb`
+- **[OLAP & Dialect Support](/docs/sql/sql-support)** — Star/Snowflake schema joins, multi-column `GROUP BY`, `HAVING` filters, CTE pipelines, set operations, and `CASE WHEN` bucketing
 - **[Data Types](/docs/sql/data-types)** — Numeric, string, UUID v4/v7, temporal, bytea, and `VECTOR(n)`
-- **[Vector Search](/docs/sql/vector-search)** — `VECTOR(n)`, distance functions (`l2_distance`, `cosine_distance`, `inner_product`), operators
+- **[Vector Search](/docs/sql/vector-search)** — `VECTOR(n)`, distance functions (`l2_distance`, `cosine_distance`, `inner_product`), operators, and vector aggregates
 - **[Bulk Loading](/docs/sql/bulk-loading)** — Parallel CSV loading via `LOAD DATA INFILE`, JSON, JSONL
 - **[Schemas](/docs/sql/statements/schemas)** — `CREATE SCHEMA`, dotted paths, `SET SCHEMA`, search path
 - **[JDBC & DBeaver](/docs/connectivity/jdbc-dbeaver)** — Pure Java Type 4 driver and DBeaver integration

@@ -66,3 +66,18 @@ VyanaDB's query engine automatically consults B+ Tree indexes during `WHERE` cla
 - **List Membership**: `WHERE id IN (101, 102, 103, 205)`
 
 By filtering at the page level, the storage buffer pool only loads and pins pages guaranteed to contain matching records, minimizing disk I/O and cache thrashing.
+
+---
+
+## Index Population & Timing (Critical Limitation)
+
+> [!WARNING]
+> **Create Indexes BEFORE Inserting Data**
+> In VyanaDB, secondary B+ Tree indexes must be created **before** inserting data into the target table. Indexes created *after* data is already present in a table are **not automatically back-populated** with the existing rows. This will cause index-backed lookups to return 0 results or incomplete data.
+>
+> **Workaround for Existing Data:**
+> If you need to create an index on a table that already contains data:
+> 1. Create a new empty table with the desired schema.
+> 2. Create the index on the new empty table.
+> 3. Populate it with `INSERT INTO new_table SELECT * FROM old_table;`.
+> 4. Once complete, drop the old table and rename the new table.

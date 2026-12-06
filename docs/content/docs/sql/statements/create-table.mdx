@@ -33,7 +33,7 @@ NOT NULL
 UNIQUE
 DEFAULT expression
 CHECK (boolean_expression)
-REFERENCES parent_table(parent_column)
+REFERENCES parent_table(parent_column) [ON DELETE { CASCADE | SET NULL }]
 ```
 
 ### Table Constraints
@@ -42,7 +42,7 @@ REFERENCES parent_table(parent_column)
 PRIMARY KEY (column_name [, ...])
 UNIQUE (column_name [, ...])
 CHECK (boolean_expression)
-FOREIGN KEY (column_name [, ...]) REFERENCES parent_table(parent_column [, ...])
+FOREIGN KEY (column_name [, ...]) REFERENCES parent_table(parent_column [, ...]) [ON DELETE { CASCADE | SET NULL }]
 ```
 
 ---
@@ -59,7 +59,7 @@ FOREIGN KEY (column_name [, ...]) REFERENCES parent_table(parent_column [, ...])
 | `NOT NULL` | Disallows `NULL` values |
 | `DEFAULT` | Specifies fallback value when column is omitted in `INSERT` |
 | `CHECK` | Boolean expression validated on every `INSERT` and `UPDATE`. Both column-level and table-level `CHECK` constraints (`[CONSTRAINT name] CHECK (expr)`) are enforced, including checks that reference several columns |
-| `FOREIGN KEY` | Enforces referential parent existence |
+| `FOREIGN KEY` | Enforces referential parent existence. Supports standard action behaviors: `ON DELETE CASCADE` (automatically deletes child rows when the parent is deleted) and `ON DELETE SET NULL` (nulls out referencing columns on parent delete) |
 
 ---
 
@@ -86,7 +86,7 @@ CREATE TABLE orders (
     total_amount DOUBLE NOT NULL,
     status       VARCHAR(20) DEFAULT 'PENDING',
     CONSTRAINT chk_total CHECK (total_amount >= 0.0),
-    FOREIGN KEY (customer_id) REFERENCES users(id)
+    FOREIGN KEY (customer_id) REFERENCES users(id) ON DELETE CASCADE
 );
 ```
 
@@ -99,6 +99,18 @@ CREATE TABLE knowledge_base (
     body         TEXT,
     embedding    VECTOR(1536) NOT NULL
 );
+```
+
+### Cloning Tables (LIKE Syntax)
+
+Duplicate the structure of an existing table without copying its rows using the standard `LIKE` table definition:
+
+```sql
+-- Creates an empty 'staging_users' table with the exact columns and constraints of 'users'
+CREATE TABLE staging_users (LIKE users INCLUDING ALL);
+
+-- Create a table copy if it doesn't already exist
+CREATE TABLE IF NOT EXISTS archive_users (LIKE users);
 ```
 
 ### Schema-Qualified Table

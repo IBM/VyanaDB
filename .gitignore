@@ -2,4 +2,6 @@
 jdbc/target/
 jdbc/jar/
 mcp/target/
+docs/node_modules/
+docs/dist/
 .DS_Store

@@ -58,7 +58,7 @@ export default function Sidebar({ onNavigate }: Props) {
           {CURRENT_VERSION}
         </span>
         <p className="mt-1 font-mono text-[11px] text-slate">
-          Vector Search · MCP · S3/COS
+          OLAP · Vector Search · MCP · S3/COS
         </p>
       </motion.div>
 
@@ -100,7 +100,14 @@ export default function Sidebar({ onNavigate }: Props) {
                         transition={{ type: 'spring', stiffness: 350, damping: 32 }}
                       />
                     )}
-                    <span className="relative">{item.title}</span>
+                    <span className="relative flex items-center gap-1.5">
+                      {item.title}
+                      {item.slug === 'sql/sql-support' && (
+                        <span className="inline-flex items-center rounded-full bg-pulse/20 border border-pulse/35 px-1.5 py-0.25 text-[8.5px] font-mono font-bold tracking-wider text-pulse-bright">
+                          OLAP
+                        </span>
+                      )}
+                    </span>
                     <AnimatePresence>
                       {active && (
                         <motion.span

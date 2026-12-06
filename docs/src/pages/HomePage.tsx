@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { motion, AnimatePresence, useInView, useScroll, useTransform } from 'framer-motion';
+import { motion, AnimatePresence, animate, useInView, useMotionValue, useScroll, useTransform } from 'framer-motion';
 import { useRef, useState, useEffect, type ReactNode } from 'react';
 import { CURRENT_VERSION, CURRENT_VERSION_NUMBER } from '../data/version';
 import Contributors from '../components/Contributors';
@@ -37,44 +37,213 @@ const layers = [
   },
 ];
 
-const features = [
+const oltpSubsystems = [
   {
-    stat: 'WAL', tag: 'TRANSACTIONS', title: 'ACID Transactions',
-    desc: 'Write-ahead logging with undo/redo crash recovery, full BEGIN / COMMIT / ROLLBACK support, and configurable background fsync.',
-    color: '#86EFAC', glow: 'rgba(134,239,172,0.15)',
-    icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
+    num: '01',
+    title: 'ACID WAL Engine',
+    desc: 'Write-ahead logging with undo/redo crash recovery, implicit & explicit transactions, and fine-grained B+ tree indexing.',
+    color: '#86EFAC',
+    tag: 'TRANSACTIONS'
   },
   {
-    stat: 'RBAC', tag: 'SECURITY', title: 'Role-Based Access Control',
-    desc: 'Users, roles, table/column/row-level privileges, and row visibility policies. Salt-hashed passwords with a fine-grained privilege model.',
-    color: '#3ECF8E', glow: 'rgba(62,207,142,0.18)',
-    icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>,
+    num: '02',
+    title: 'Fine-Grained RBAC',
+    desc: 'Role-based access control with table, column, and row-level policies, utilizing UUID authentication with salt-hashed passwords.',
+    color: '#3ECF8E',
+    tag: 'SECURITY'
   },
   {
-    stat: 'MCP', tag: 'AI · LLM', title: 'Built-in MCP Server',
-    desc: 'Native Model Context Protocol endpoint at /vyana_mcp — connect IBM Bob, Claude Code, Claude Desktop, Cursor, or any LLM agent directly to your database. No plugins, no proxy.',
-    color: '#60A5FA', glow: 'rgba(96,165,250,0.15)',
-    icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>,
-  },
-  {
-    stat: 'VECTOR', tag: 'NATIVE TYPE', title: 'AI-Native Vector Search',
-    desc: 'Built-in VECTOR(n) type with L2 (<->), cosine (<=>), and inner-product (<#>) distance operators. Exact k-NN hybrid search combined with relational WHERE filters in one query.',
-    color: '#C084FC', glow: 'rgba(192,132,252,0.15)',
-    icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>,
-  },
-  {
-    stat: 'S3', tag: 'CLOUD STORAGE', title: 'S3 & IBM COS Backend',
-    desc: 'Swap local disk for Amazon S3 or IBM Cloud Object Storage with a single config flag. AWS Signature V4 over TLS — no SDK, no vendor lock-in.',
-    color: '#F59E0B', glow: 'rgba(245,158,11,0.15)',
-    icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M3 15a4 4 0 0 0 4 4h10a4 4 0 0 0 0-8 4.002 4.002 0 0 0-3.5-5.5A5 5 0 0 0 3 11v4z"/></svg>,
-  },
-  {
-    stat: 'Web UI', tag: 'BROWSER · REST', title: 'Embedded SQL Shell',
-    desc: 'Full Leptos/WASM browser SQL console, schema browser, and Swagger REST API served directly from the binary at http://localhost:8081 — no separate front-end server.',
-    color: '#F87171', glow: 'rgba(248,113,113,0.15)',
-    icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>,
-  },
+    num: '03',
+    title: 'S3/COS Cloud Persistence',
+    desc: 'Amazon S3 or IBM Cloud Object Storage segment backend. AWS Signature V4 over TLS with zero SDK dependencies.',
+    color: '#F59E0B',
+    tag: 'CLOUD PERSISTENCE'
+  }
 ];
+
+const olapSubsystems = [
+  {
+    num: '04',
+    title: 'OLAP Analytical Joins',
+    desc: 'Star/Snowflake schema multi-table joins, multi-column GROUP BY, HAVING filters, CTE pipelines, and CASE WHEN bucketing.',
+    color: '#10B981',
+    tag: 'ANALYTICS'
+  },
+  {
+    num: '05',
+    title: 'AI-Native Vector Similarity',
+    desc: 'Fixed-length VECTOR(n) type with Euclidean, Cosine, and Inner Product metrics, complete with native vector aggregation support.',
+    color: '#C084FC',
+    tag: 'VECTOR SEARCH'
+  },
+  {
+    num: '06',
+    title: 'Parallel Bulk Ingestion',
+    desc: 'Rayon-driven parallel byte-offset CSV sharding, JSON, and JSONL data ingestion via LOAD DATA INFILE.',
+    color: '#38BDF8',
+    tag: 'DATA PIPELINES'
+  }
+];
+
+const coreStatusMap: Record<string, { title: string; stat: string; desc: string; color: string }> = {
+  '01': {
+    title: 'ACID WAL Engine',
+    stat: 'WAL WRITER ACTIVE',
+    desc: 'Flushing 8KB slotted frames, writing redo log',
+    color: '#86EFAC'
+  },
+  '02': {
+    title: 'Fine-Grained RBAC',
+    stat: 'AUTHORIZING CALL',
+    desc: 'Evaluating row policies, scanning user roles',
+    color: '#3ECF8E'
+  },
+  '03': {
+    title: 'Cloud Persistence',
+    stat: 'S3 CLOUD SYNC',
+    desc: 'Streaming block segments to IBM COS / S3 bucket',
+    color: '#F59E0B'
+  },
+  '04': {
+    title: 'OLAP Analytical Joins',
+    stat: 'OLAP SCANNING',
+    desc: 'Chaining CTE pipelines, executing parallel star join',
+    color: '#10B981'
+  },
+  '05': {
+    title: 'AI-Native Vector Similarity',
+    stat: 'AI SIMILARITY MATCH',
+    desc: 'Calculating Cosine & L2 metrics on VECTOR(1536)',
+    color: '#C084FC'
+  },
+  '06': {
+    title: 'Parallel Bulk Ingestion',
+    stat: 'RAYON BATCH INGEST',
+    desc: 'Parsing parallel CSV/JSONL streams at CPU capacity',
+    color: '#38BDF8'
+  }
+};
+// Content for the "Why VyanaDB" arc tabs — pill label, workload group and lead-word bullets
+const whyPanels: Record<string, { pill: string; group: string; bullets: [string, string][] }> = {
+  '01': {
+    pill: 'Transactions', group: 'OLTP · Transactional core',
+    bullets: [['ACID', 'transactions, implicit & explicit'], ['Undo/redo', 'crash recovery via WAL'], ['B+ tree', 'fine-grained indexing'], ['8KB', 'slotted page frames']],
+  },
+  '02': {
+    pill: 'Security', group: 'OLTP · Transactional core',
+    bullets: [['Role-based', 'access control'], ['Table, column & row', 'level policies'], ['UUID', 'authentication'], ['Salt-hashed', 'passwords']],
+  },
+  '03': {
+    pill: 'Cloud', group: 'OLTP · Transactional core',
+    bullets: [['Amazon S3', 'or IBM Cloud Object Storage'], ['AWS Signature V4', 'over TLS'], ['Zero', 'SDK dependencies'], ['Segment', 'backend persistence']],
+  },
+  '04': {
+    pill: 'Analytics', group: 'OLAP · Analytical core',
+    bullets: [['Star/Snowflake', 'multi-table joins'], ['Multi-column', 'GROUP BY with HAVING'], ['CTE', 'pipelines'], ['CASE WHEN', 'bucketing']],
+  },
+  '05': {
+    pill: 'Vector Search', group: 'OLAP · Analytical core',
+    bullets: [['VECTOR(n)', 'fixed-length type'], ['Euclidean, Cosine', 'and Inner Product metrics'], ['Native', 'vector aggregation']],
+  },
+  '06': {
+    pill: 'Pipelines', group: 'OLAP · Analytical core',
+    bullets: [['Rayon', 'parallel ingestion'], ['Byte-offset', 'CSV sharding'], ['JSON & JSONL', 'data formats'], ['LOAD DATA INFILE', 'statement']],
+  },
+};
+const whyOrder = ['01', '02', '03', '04', '05', '06'];
+const allSubsystems = [...oltpSubsystems, ...olapSubsystems];
+
+
+
+// Rotating arc of pill tabs. A single unwrapped rotation value drives every pill,
+// so tabs glide along the arc (shortest direction) and the wrap-around pill fades out instead of jumping.
+const ARC_R = 300, ARC_STEP = 0.27, ARC_CY = 230, ARC_H = 460, ARC_W = 250;
+const ARC_PATH = (() => {
+  const t = 0.95, x = ARC_R * (1 - Math.cos(t));
+  return `M ${x} ${ARC_CY - ARC_R * Math.sin(t)} A ${ARC_R} ${ARC_R} 0 0 0 ${x} ${ARC_CY + ARC_R * Math.sin(t)}`;
+})();
+
+function ArcPill({ id, index, pos, selected, color, label, onSelect }: {
+  id: string; index: number; pos: ReturnType<typeof useMotionValue<number>>;
+  selected: boolean; color: string; label: string; onSelect: (id: string) => void;
+}) {
+  const n = whyOrder.length;
+  const off = (p: number) => ((((index - p + 3) % n) + n) % n) - 3; // continuous in (-3, 3], wraps where opacity is 0
+  const x = useTransform(pos, (p) => {
+    const o = off(p);
+    return ARC_R * (1 - Math.cos(o * ARC_STEP)) + 30 * Math.max(0, 1 - Math.abs(o));
+  });
+  const y = useTransform(pos, (p) => ARC_CY + ARC_R * Math.sin(off(p) * ARC_STEP) - 19);
+  const opacity = useTransform(pos, (p) => {
+    const a = Math.abs(off(p));
+    return a >= 3 ? 0 : Math.max(0, Math.pow(1 - a / 3, 1.4) * 1.05);
+  });
+  const scale = useTransform(pos, (p) => 1 - Math.min(Math.abs(off(p)), 3) * 0.045);
+  return (
+    <motion.button
+      role="tab"
+      aria-selected={selected}
+      onClick={() => onSelect(id)}
+      className="absolute left-0 top-0 h-[38px] w-[170px] rounded-full border font-body text-[14px] whitespace-nowrap origin-left will-change-transform"
+      style={{
+        x, y, opacity, scale,
+        background: 'rgb(var(--c-ink))',
+        borderColor: selected ? color : 'rgb(var(--c-line))',
+        color: selected ? 'rgb(var(--c-mist))' : 'rgb(var(--c-slate))',
+        boxShadow: selected ? `0 0 22px ${color}33` : 'none',
+        transition: 'border-color .3s, color .3s, box-shadow .3s',
+      }}
+    >
+      {label}
+    </motion.button>
+  );
+}
+
+function ArcWheel({ selectedId, onSelect }: { selectedId: string; onSelect: (id: string) => void }) {
+  const n = whyOrder.length;
+  const idx = whyOrder.indexOf(selectedId);
+  const pos = useMotionValue(idx);
+  const target = useRef(idx);
+  useEffect(() => {
+    const cur = target.current;
+    const delta = ((((idx - cur) % n) + n + 3) % n) - 3; // shortest signed step
+    if (delta === 0) return;
+    target.current = cur + delta;
+    const ctl = animate(pos, target.current, { type: 'spring', stiffness: 110, damping: 22, mass: 0.9 });
+    return () => ctl.stop();
+  }, [idx, n, pos]);
+  const dashOffset = useTransform(pos, (p) => p * ARC_R * ARC_STEP);
+  const accent = allSubsystems[idx].color;
+  return (
+    <div className="relative hidden lg:block" style={{ height: ARC_H }} role="tablist" aria-label="VyanaDB subsystems">
+      <svg className="absolute inset-0 pointer-events-none" width={ARC_W} height={ARC_H} viewBox={`0 0 ${ARC_W} ${ARC_H}`} fill="none" aria-hidden>
+        <defs>
+          <linearGradient id="why-arc-fade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#fff" stopOpacity="0" />
+            <stop offset="0.28" stopColor="#fff" stopOpacity="1" />
+            <stop offset="0.72" stopColor="#fff" stopOpacity="1" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0" />
+          </linearGradient>
+          <mask id="why-arc-mask" maskUnits="userSpaceOnUse" x="0" y="0" width={ARC_W} height={ARC_H}>
+            <rect width={ARC_W} height={ARC_H} fill="url(#why-arc-fade)" />
+          </mask>
+        </defs>
+        <g mask="url(#why-arc-mask)">
+          <path d={ARC_PATH} stroke="rgb(var(--c-line))" strokeWidth="1.5" />
+          <motion.path
+            d={ARC_PATH}
+            stroke={accent} strokeWidth="2" strokeDasharray="1 15" strokeLinecap="round"
+            style={{ strokeDashoffset: dashOffset, transition: 'stroke .4s' }}
+          />
+        </g>
+      </svg>
+      {whyOrder.map((id, i) => (
+        <ArcPill key={id} id={id} index={i} pos={pos} selected={id === selectedId}
+          color={allSubsystems[i].color} label={whyPanels[id].pill} onSelect={onSelect} />
+      ))}
+    </div>
+  );
+}
 
 // Reusable fade-up animation wrapper
 function FadeUp({ children, delay = 0, className = '' }: { children: ReactNode; delay?: number; className?: string }) {
@@ -882,6 +1051,92 @@ export default function HomePage() {
   const { scrollYProgress } = useScroll({ target: heroRef, offset: ['start start', 'end start'] });
   const heroY = useTransform(scrollYProgress, [0, 1], [0, 80]);
   const heroOpacity = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
+  const [selectedId, setSelectedId] = useState<string>('04');
+  const [isRunning, setIsRunning] = useState<boolean>(false);
+  const [showResults, setShowResults] = useState<boolean>(true);
+  const [pulseLeft, setPulseLeft] = useState<boolean>(false);
+  const [pulseRight, setPulseRight] = useState<boolean>(false);
+
+  const handleRunQuery = () => {
+    if (isRunning) return;
+    setIsRunning(true);
+    setShowResults(false);
+    if (['01', '02', '03'].includes(selectedId)) {
+      setPulseLeft(true);
+    } else {
+      setPulseRight(true);
+    }
+
+    setTimeout(() => {
+      setPulseLeft(false);
+      setPulseRight(false);
+      setIsRunning(false);
+      setShowResults(true);
+    }, 850);
+  };
+
+  const terminalQueries: Record<string, {
+    sql: string;
+    metrics: string[];
+    columns: string[];
+    rows: string[][];
+  }> = {
+    '01': {
+      sql: `-- ACID transaction ensuring isolation\nBEGIN;\nUPDATE accounts SET balance = balance - 100 WHERE id = 1;\nUPDATE accounts SET balance = balance + 100 WHERE id = 2;\nCOMMIT;`,
+      metrics: ['Elapsed: 0.82ms', 'Buffer Hits: 100%', 'WAL LSN: 0x5a2bc8', 'Pages Flushed: 2'],
+      columns: ['id', 'name', 'balance', 'status'],
+      rows: [
+        ['1', 'Alice', '900', 'COMMITTED'],
+        ['2', 'Bob', '1600', 'COMMITTED']
+      ]
+    },
+    '02': {
+      sql: `-- Fine-grained RBAC validation\nSET USER analyst WITH PASSWORD '******';\nSELECT id, name, email FROM public.employees\nWHERE department = 'Engineering';`,
+      metrics: ['Elapsed: 1.15ms', 'Access Granted', 'Cols Filtered: 1 (salary hidden)', 'Row policies: 1'],
+      columns: ['id', 'name', 'email', 'department'],
+      rows: [
+        ['101', 'Dave', 'dave@corp.com', 'Engineering'],
+        ['104', 'Emma', 'emma@corp.com', 'Engineering']
+      ]
+    },
+    '03': {
+      sql: `-- swapping S3 segment blocks in buffer cache\nSELECT * FROM s3_logs \nWHERE severity = 'ERROR' \nLIMIT 2;`,
+      metrics: ['Elapsed: 12.4ms (Cache Miss)', 'S3 GET: seg_0012.db', 'Bytes Streamed: 16 KB', 'Transport: TLS 1.3'],
+      columns: ['id', 'timestamp', 'message', 'source'],
+      rows: [
+        ['882', '12:01:10', 'TLS handshake failed', 'TCP Gateway'],
+        ['891', '12:02:44', 'Buffer pool overflow', 'Storage Allocation']
+      ]
+    },
+    '04': {
+      sql: `-- Multi-dimensional analytical star join\nSELECT p.category, SUM(s.quantity) AS qty, SUM(s.unit_price) AS rev\nFROM fact_sales s JOIN dim_product p ON s.product_id = p.id\nGROUP BY p.category ORDER BY rev DESC;`,
+      metrics: ['Elapsed: 1.84ms', 'Parallel threads: 4 (Rayon)', 'Rows Scanned: 10,000', 'Groups: 3'],
+      columns: ['category', 'qty', 'rev'],
+      rows: [
+        ['Electronics', '154', '125,400'],
+        ['Furniture', '42', '18,900'],
+        ['Accessories', '98', '4,900']
+      ]
+    },
+    '05': {
+      sql: `-- Native vector k-NN with distance operator\nSELECT id, title, embedding <=> '[0.85, 0.15, 0.05]' AS dist\nFROM documents WHERE category = 'technical'\nORDER BY dist ASC LIMIT 3;`,
+      metrics: ['Elapsed: 0.95ms', 'Exact k-NN Search', 'Dimensions: 1536', 'Metric: Cosine Similarity'],
+      columns: ['id', 'title', 'dist'],
+      rows: [
+        ['42', 'Database Storage Defragmentation', '0.0412'],
+        ['18', 'B+ Tree Secondary Index Internals', '0.0891'],
+        ['105', 'WAL Undo / Redo Log Structs', '0.1142']
+      ]
+    },
+    '06': {
+      sql: `-- Rayon-driven parallel sharded CSV loading\nLOAD DATA INFILE 'data/sales.csv' INTO TABLE fact_sales\nFIELDS TERMINATED BY ',' IGNORE 1 LINES;`,
+      metrics: ['Elapsed: 24.1ms', 'Parallel Shards: 8', 'Bytes parsed: 12.4 MB', 'Loaded: 100,000'],
+      columns: ['Rows Read', 'Loaded', 'Rejected', 'Commit Status'],
+      rows: [
+        ['100,000', '100,000', '0', 'COMMITTED']
+      ]
+    }
+  };
 
   return (
     <div className="relative">
@@ -1072,79 +1327,337 @@ export default function HomePage() {
 
 
 
-         {/* ── Features ── */}
-      <section className="max-w-[960px] mx-auto px-6 pb-20">
-        <FadeUp className="text-center mb-12">
+         {/* ── Features (Dual-Wing Architecture Blueprint) ── */}
+      <section className="max-w-[1180px] mx-auto px-6 pb-24 relative overflow-hidden">
+        <FadeUp className="text-center mb-16">
           <p className="eyebrow mb-3">WHY VYANADB</p>
           <h2 className="section-title font-display text-3xl font-bold mb-2">Built around one idea: one engine, both workloads.</h2>
           <p className="text-slate text-[15px] max-w-[500px] mx-auto">One binary. All the features. No external dependencies.</p>
         </FadeUp>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {features.map(({ stat, tag, title, desc, color, glow, icon }, i) => (
-            <motion.div
-              key={title}
-              className="relative rounded-2xl border border-line bg-surface overflow-hidden cursor-default"
-              initial={{ opacity: 0, y: 28 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-30px' }}
-              transition={{ duration: 0.5, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] }}
-              whileHover={{ y: -6, transition: { duration: 0.22, ease: 'easeOut' } }}
-              style={{ boxShadow: '0 2px 16px rgba(0,0,0,0.2)' }}
-              onMouseEnter={e => { (e.currentTarget as HTMLElement).style.borderColor = color + '66'; (e.currentTarget as HTMLElement).style.boxShadow = `0 8px 32px ${glow}, 0 2px 8px rgba(0,0,0,0.3)`; }}
-              onMouseLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = ''; (e.currentTarget as HTMLElement).style.boxShadow = '0 2px 16px rgba(0,0,0,0.2)'; }}
-            >
-              {/* Top colour bar */}
-              <div className="h-[3px] w-full" style={{ background: `linear-gradient(90deg, ${color}, ${color}44)` }} />
+        {/* ── Why VyanaDB: arc wheel · detail · engine card ── */}
+        {(() => {
+          const idx = whyOrder.indexOf(selectedId);
+          const sub = allSubsystems[idx];
+          const panel = whyPanels[selectedId];
+          const accent = sub.color;
+          const docLink: Record<string, string> = {
+            '01': 'sql/statements/transactions', '02': 'security/roles', '03': 'operations/storage-durability',
+            '04': 'sql/sql-support', '05': 'sql/vector-search', '06': 'sql/bulk-loading',
+          };
+          const isOltp = idx < 3;
+          const nodeY = (i: number) => 38 + (i % 3) * 50;
+          return (
+            <div className="grid grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)_380px] gap-10 lg:gap-12 items-center">
 
-              <div className="p-6">
-                {/* Icon + tag row */}
-                <div className="flex items-center justify-between mb-5">
-                  <motion.div
-                    className="w-11 h-11 rounded-xl flex items-center justify-center"
-                    style={{ background: color + '18', border: `1px solid ${color}30`, color }}
-                    whileHover={{ scale: 1.08, rotate: 4 }}
-                    transition={{ type: 'spring', stiffness: 400, damping: 18 }}
+              {/* Mobile: pill row */}
+              <div className="flex lg:hidden flex-wrap gap-2 justify-center">
+                {whyOrder.map((id) => (
+                  <button
+                    key={id}
+                    onClick={() => { setSelectedId(id); setShowResults(true); }}
+                    className="font-body text-[13px] rounded-full border px-4 py-1.5 transition-colors"
+                    style={{
+                      borderColor: selectedId === id ? allSubsystems[whyOrder.indexOf(id)].color : 'rgb(var(--c-line))',
+                      color: selectedId === id ? 'rgb(var(--c-mist))' : 'rgb(var(--c-slate))',
+                    }}
                   >
-                    {icon}
-                  </motion.div>
-                  <span
-                    className="font-mono text-[10px] font-bold tracking-[0.12em] px-2.5 py-1 rounded-full"
-                    style={{ color, background: color + '15', border: `1px solid ${color}25` }}
-                  >
-                    {tag}
-                  </span>
-                </div>
-
-                {/* Stat */}
-                <motion.div
-                  className="font-display font-extrabold mb-1 leading-none"
-                  style={{ fontSize: 'clamp(28px, 4vw, 36px)', color }}
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  whileInView={{ opacity: 1, scale: 1 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.5, delay: i * 0.08 + 0.2, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  {stat}
-                </motion.div>
-
-                {/* Title */}
-                <h3 className="font-display text-[14.5px] font-semibold text-mist mb-2.5">{title}</h3>
-
-                {/* Desc */}
-                <p className="text-[12.5px] text-slate leading-[1.7]">{desc}</p>
+                    {whyPanels[id].pill}
+                  </button>
+                ))}
               </div>
 
-              {/* Bottom glow on hover — absolutely positioned radial */}
-              <motion.div
-                className="absolute inset-0 pointer-events-none rounded-2xl opacity-0"
-                style={{ background: `radial-gradient(ellipse 80% 60% at 50% 120%, ${glow}, transparent 70%)` }}
-                whileHover={{ opacity: 1 }}
-                transition={{ duration: 0.3 }}
-              />
-            </motion.div>
-          ))}
-        </div>
+              {/* Desktop: rotating arc wheel */}
+              <ArcWheel selectedId={selectedId} onSelect={(id) => { setSelectedId(id); setShowResults(true); }} />
+
+              {/* Center: detail */}
+              <div className="min-w-0">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={selectedId}
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.28 }}
+                  >
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em]" style={{ color: accent }}>
+                      {panel.group} · {selectedId}
+                    </span>
+                    <h3 className="font-display font-light text-[36px] xl:text-[46px] leading-[1.1] text-mist mt-3 mb-7 tracking-tight">
+                      {sub.title}
+                    </h3>
+                    <ul className="flex flex-col gap-3.5 mb-9">
+                      {panel.bullets.map(([lead, rest]) => (
+                        <li key={lead} className="flex items-start gap-4 text-[17px] leading-[1.5] text-slate">
+                          <span className="mt-[11px] w-[5px] h-[5px] rounded-full shrink-0" style={{ background: accent }} />
+                          <span><strong className="font-semibold" style={{ color: accent }}>{lead}</strong> {rest}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="flex flex-wrap gap-3">
+                      <Link
+                        to={`/docs/${docLink[selectedId]}`}
+                        className="inline-flex items-center gap-2 rounded-lg border px-6 h-11 text-[15px] transition-colors"
+                        style={{ color: accent, borderColor: accent + '55', background: accent + '14' }}
+                      >
+                        Explore <span aria-hidden>↗</span>
+                      </Link>
+                      <button
+                        onClick={handleRunQuery}
+                        disabled={isRunning}
+                        className="inline-flex items-center gap-2 rounded-lg border border-line px-5 h-11 text-[15px] text-slate hover:text-mist transition-colors disabled:opacity-50"
+                      >
+                        {isRunning ? 'Running…' : 'Run it'} <span aria-hidden>↓</span>
+                      </button>
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+
+              {/* Right: engine card */}
+              <div className="rounded-2xl overflow-hidden border border-line bg-surface" style={{ boxShadow: '0 24px 48px rgba(0,0,0,0.35)' }}>
+                <div className="bg-surface2 px-7 py-5 min-h-[104px] flex items-center justify-center text-center border-b border-line">
+                  <AnimatePresence mode="wait">
+                    <motion.p
+                      key={selectedId}
+                      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="text-[15px] leading-[1.6] text-slate"
+                    >
+                      {sub.desc}
+                    </motion.p>
+                  </AnimatePresence>
+                </div>
+                <div className="p-4">
+                  <svg viewBox="0 0 360 220" className="w-full h-auto" role="img" aria-label="VyanaDB engine with transactional and analytical subsystems">
+                    {allSubsystems.map((s, i) => {
+                      const left = i < 3;
+                      const x = left ? 20 : 300;
+                      const y = nodeY(i);
+                      const on = i === idx;
+                      const x1 = left ? 60 : 300, x2 = left ? 128 : 232;
+                      return (
+                        <g key={s.num}>
+                          <path d={`M ${x1} ${y + 18} C ${(x1 + x2) / 2} ${y + 18}, ${(x1 + x2) / 2} 110, ${x2} 110`} fill="none"
+                            stroke={on ? s.color : 'rgb(var(--c-line))'} strokeWidth={on ? 1.6 : 1} strokeDasharray={on ? '4 5' : undefined} />
+                          <rect x={x} y={y} width="40" height="36" rx="8" fill="rgb(var(--c-surface2))" stroke={on ? s.color : 'rgb(var(--c-line))'} strokeWidth={on ? 1.6 : 1}
+                            style={{ cursor: 'pointer' }} onClick={() => { setSelectedId(s.num); setShowResults(true); }}>
+                            <title>{s.title}</title>
+                          </rect>
+                          <text x={x + 20} y={y + 22} textAnchor="middle" fontSize="11" fontFamily="monospace" fontWeight="700" fill={on ? s.color : 'rgb(var(--c-slate-dark))'} pointerEvents="none">{s.num}</text>
+                        </g>
+                      );
+                    })}
+                    <rect x="128" y="48" width="104" height="124" rx="16" fill="rgb(var(--c-surface2))" stroke={accent + '88'} strokeWidth="1.5" />
+                    <rect x="140" y="60" width="80" height="100" rx="10" fill="none" stroke="rgb(var(--c-line))" strokeDasharray="3 4" />
+                    <text x="180" y="104" textAnchor="middle" fontSize="12" fontFamily="monospace" fontWeight="800" fill="rgb(var(--c-mist))">VYANADB</text>
+                    <text x="180" y="122" textAnchor="middle" fontSize="8.5" fontFamily="monospace" fill="rgb(var(--c-slate-dark))">ONE BINARY</text>
+                    <motion.circle r="4" fill={accent} initial={{ cx: 60, cy: 110, opacity: 0 }}
+                      animate={(isRunning && (pulseLeft || pulseRight))
+                        ? { cx: isOltp ? [60, 128] : [300, 232], cy: [nodeY(idx) + 18, 110], opacity: [0, 1, 0] }
+                        : { opacity: 0 }}
+                      transition={{ duration: 0.85, ease: 'easeInOut' }} />
+                    <text x="40" y="22" textAnchor="middle" fontSize="8.5" fontFamily="monospace" fontWeight="700" fill="rgb(var(--c-slate-dark))">OLTP</text>
+                    <text x="320" y="22" textAnchor="middle" fontSize="8.5" fontFamily="monospace" fontWeight="700" fill="rgb(var(--c-slate-dark))">OLAP</text>
+                  </svg>
+                  <div className="grid grid-cols-2 gap-2 mt-2">
+                    <Link to="/docs/connectivity/web-ui" className="group rounded-lg border border-line bg-surface2 px-3 py-2 transition-colors hover:border-red-400/50">
+                      <div className="flex items-center justify-between gap-1">
+                        <div className="font-display text-[11px] font-bold text-mist leading-none">Embedded SQL Shell</div>
+                        <span aria-hidden className="text-[11px] leading-none text-slate-dark transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
+                      </div>
+                      <div className="font-mono text-[9px] text-slate-dark mt-1">Port 8081 · Leptos/WASM</div>
+                    </Link>
+                    <Link to="/docs/connectivity/mcp" className="group rounded-lg border border-line bg-surface2 px-3 py-2 transition-colors hover:border-blue-400/50">
+                      <div className="flex items-center justify-between gap-1">
+                        <div className="font-display text-[11px] font-bold text-mist leading-none">Embedded MCP Server</div>
+                        <span aria-hidden className="text-[11px] leading-none text-slate-dark transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
+                      </div>
+                      <div className="font-mono text-[9px] text-slate-dark mt-1">Port 8080 · HTTP SSE</div>
+                    </Link>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          );
+        })()}
+
+        {/* ── Interactive Query Simulator Panel ── */}
+        <motion.div
+          className="mt-14 rounded-2xl overflow-hidden border border-line bg-surface/50 backdrop-blur shadow-2xl relative"
+          initial={{ opacity: 0, y: 32 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-20px' }}
+          transition={{ duration: 0.6 }}
+        >
+          {/* Panel Title Bar */}
+          <div className="flex items-center justify-between px-5 py-3 border-b border-line bg-surface/80 select-none">
+            <div className="flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-full bg-pulse/20 border border-pulse/45 flex items-center justify-center shrink-0">
+                <span className="w-1 h-1 rounded-full bg-pulse-bright animate-ping" />
+              </span>
+              <span className="font-mono text-[11px] font-extrabold uppercase tracking-widest text-slate-dark">
+                Live Workload Simulator
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="font-mono text-[10px] text-slate bg-surface2 px-2 py-0.5 rounded border border-line">
+                Active Node: Subsystem {selectedId}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-red-500/40" />
+                <span className="w-2.5 h-2.5 rounded-full bg-yellow-500/40" />
+                <span className="w-2.5 h-2.5 rounded-full bg-green-500/40" />
+              </div>
+            </div>
+          </div>
+
+          {/* Panel Grid Splitter */}
+          <div className="grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-line min-h-[260px] relative">
+            
+            {/* Left Hand Side: SQL Console */}
+            <div className="md:col-span-6 p-5 flex flex-col justify-between bg-slate-950/40">
+              <div className="flex-grow">
+                <div className="flex items-center justify-between mb-3 select-none">
+                  <div className="font-mono text-[10px] text-slate font-bold uppercase tracking-wider">
+                    SQL Statement
+                  </div>
+                  <span className="font-mono text-[9px] text-slate-dark font-semibold">
+                    Interactive Prompt
+                  </span>
+                </div>
+                <div
+                  className="font-mono text-[12.5px] leading-relaxed select-text text-left whitespace-pre-wrap"
+                  style={{ color: '#abb2bf', fontFamily: '"SF Mono", "Fira Code", monospace' }}
+                >
+                  {terminalQueries[selectedId].sql}
+                </div>
+              </div>
+
+              {/* Action Button */}
+              <div className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-line/20">
+                <div className="font-mono text-[10px] text-slate-dark leading-snug">
+                  Click any subsystem above to change the query
+                </div>
+                <motion.button
+                  onClick={handleRunQuery}
+                  disabled={isRunning}
+                  className="relative overflow-hidden font-mono text-[11.5px] font-black uppercase tracking-wider px-6 py-2.5 rounded-lg flex items-center justify-center gap-2 border disabled:cursor-not-allowed text-slate-dark"
+                  style={{
+                    borderColor: isRunning ? 'var(--border-line)' : coreStatusMap[selectedId].color + '55',
+                    background: isRunning ? 'transparent' : coreStatusMap[selectedId].color + '14',
+                    color: isRunning ? '#7a7a7a' : coreStatusMap[selectedId].color,
+                  }}
+                  whileHover={isRunning ? {} : { scale: 1.03, boxShadow: `0 4px 20px ${coreStatusMap[selectedId].color}25` }}
+                  whileTap={isRunning ? {} : { scale: 0.98 }}
+                >
+                  {isRunning ? (
+                    <>
+                      <span className="w-3.5 h-3.5 border-2 border-slate-700 border-t-pulse-bright rounded-full animate-spin flex-shrink-0" />
+                      Executing...
+                    </>
+                  ) : (
+                    <>
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" className="flex-shrink-0"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                      Run Workload
+                    </>
+                  )}
+                </motion.button>
+              </div>
+            </div>
+
+            {/* Right Hand Side: Results and Engine Metrics */}
+            <div className="md:col-span-6 p-5 flex flex-col justify-between bg-slate-950/20 relative">
+              <AnimatePresence mode="wait">
+                {isRunning ? (
+                  <motion.div
+                    key="scanning"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="flex-grow flex flex-col items-center justify-center py-8"
+                  >
+                    <div className="w-10 h-10 border-2 border-line border-t-royal-bright rounded-full animate-spin mb-4" />
+                    <div className="font-mono text-[11px] text-mist font-bold uppercase tracking-widest animate-pulse">
+                      Sealing Segment Pages...
+                    </div>
+                    <div className="font-mono text-[9.5px] text-slate-dark mt-1">
+                      Executing in shared RAM cache pool
+                    </div>
+                  </motion.div>
+                ) : showResults ? (
+                  <motion.div
+                    key="results"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="flex-grow flex flex-col justify-between"
+                  >
+                    {/* Metrics Row */}
+                    <div>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mb-5 pb-3 border-b border-line/25">
+                        {terminalQueries[selectedId].metrics.map((met, mi) => (
+                          <span key={mi} className="font-mono text-[10px] text-slate font-bold bg-surface2 border border-line px-2 py-0.5 rounded">
+                            {met}
+                          </span>
+                        ))}
+                      </div>
+
+                      {/* Result Table */}
+                      <div className="font-mono text-[10px] select-text text-left select-none overflow-x-auto">
+                        <table className="w-full border-collapse">
+                          <thead>
+                            <tr className="border-b border-line text-slate-dark">
+                              {terminalQueries[selectedId].columns.map((col, ci) => (
+                                <th key={ci} className="pb-2 font-bold uppercase tracking-wider text-[9.5px] text-left">
+                                  {col}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {terminalQueries[selectedId].rows.map((row, ri) => (
+                              <motion.tr
+                                key={ri}
+                                className="border-b border-line/10 text-mist hover:bg-surface/5"
+                                initial={{ opacity: 0, y: 4 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ duration: 0.25, delay: ri * 0.08 }}
+                              >
+                                {row.map((cell, cli) => (
+                                  <td key={cli} className="py-2.5 pr-2 font-medium">
+                                    {cell === 'COMMITTED' ? (
+                                      <span className="text-pulse-bright bg-pulse/10 border border-pulse/30 px-1.5 py-0.5 rounded font-bold text-[9px]">
+                                        {cell}
+                                      </span>
+                                    ) : cell === 'NULL' ? (
+                                      <span className="text-slate-dark italic font-bold">
+                                        {cell}
+                                      </span>
+                                    ) : (
+                                      cell
+                                    )}
+                                  </td>
+                                ))}
+                              </motion.tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    <div className="font-mono text-[9px] text-slate-dark text-left mt-6">
+                      ✓ Query executed successfully over simulated VyanaDB engine segment pages
+                    </div>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </div>
+
+          </div>
+
+        </motion.div>
       </section>
 
       {/* ── Query Journey ── */}

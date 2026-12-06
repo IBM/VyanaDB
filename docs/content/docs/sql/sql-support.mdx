@@ -1,0 +1,153 @@
+---
+title: SQL Dialect & Support
+description: Overview of SQL support, joins, CTEs, subqueries, set operations, and comprehensive analytical (OLAP) workloads.
+sidebarTitle: OLAP & Dialect Support
+---
+
+# SQL Dialect & Support
+
+VyanaDB features a rich SQL engine designed to balance low-latency OLTP transactions with high-performance **analytical (OLAP) and AI workloads**. 
+
+While many lightweight databases limit themselves to simple point queries, VyanaDB supports a wide subset of ANSI SQL, enabling complex multi-table joins, subqueries, common table expressions (CTEs), set operations, and conditional bucketing.
+
+---
+
+## Analytical & OLAP Capabilities
+
+VyanaDB's engine is fully tested and optimized for standard data warehousing and analytical workflows (such as Star and Snowflake schemas).
+
+### 1. Star Schema & Multi-Table Joins
+VyanaDB handles multi-table relational joins natively, enabling fact tables to be joined with multiple dimension tables for summary metrics.
+
+```sql
+SELECT 
+    p.category, 
+    SUM(s.quantity) AS total_units, 
+    SUM(s.unit_price) AS sum_price
+FROM fact_sales s
+JOIN dim_product p ON s.product_id = p.id
+GROUP BY p.category
+ORDER BY sum_price DESC;
+```
+
+#### Supported Join Types:
+- `INNER JOIN` (or simply `JOIN`) — Returns matching rows.
+- `LEFT JOIN` / `LEFT OUTER JOIN` — Keeps all rows from the left table, padding with `NULL` for missing right-side values.
+- `RIGHT JOIN` / `RIGHT OUTER JOIN` — Keeps all rows from the right table.
+- `FULL JOIN` / `FULL OUTER JOIN` — Keeps all rows from both tables, padding missing matches with `NULL`.
+- `CROSS JOIN` (or `FROM tableA, tableB`) — Evaluates the full Cartesian product.
+
+---
+
+### 2. Multi-Column Grouping & HAVING
+Perform multi-dimensional slice-and-dice analysis. VyanaDB supports grouping by multiple columns and filtering post-aggregation values using `HAVING`:
+
+```sql
+SELECT 
+    c.region, 
+    c.segment, 
+    COUNT(*) AS txn_count, 
+    SUM(s.quantity) AS total_qty
+FROM fact_sales s
+JOIN dim_customer c ON s.customer_id = c.id
+GROUP BY c.region, c.segment
+HAVING SUM(s.quantity) >= 5
+ORDER BY c.region ASC, c.segment ASC;
+```
+
+---
+
+### 3. Common Table Expressions (CTEs)
+Structure complex, multi-step analytical pipelines using `WITH ... AS`. VyanaDB's query planner allows CTEs to be joined on **either the left or right side** of a `JOIN` with other tables or other CTEs.
+
+```sql
+WITH CategorySummary AS (
+    SELECT p.category, SUM(s.quantity) AS total_units, AVG(s.unit_price) AS avg_price
+    FROM fact_sales s
+    JOIN dim_product p ON s.product_id = p.id
+    GROUP BY p.category
+)
+SELECT category, total_units, avg_price
+FROM CategorySummary
+WHERE total_units > 3
+ORDER BY total_units DESC;
+```
+
+---
+
+### 4. Conditional Bucketing (CASE WHEN)
+Execute logical segmentation and business KPIs inside projections or sorting expressions:
+
+```sql
+SELECT 
+    s.id,
+    (s.unit_price - s.cost) AS unit_margin,
+    CASE
+        WHEN s.unit_price >= 500 THEN 'High Value'
+        WHEN s.unit_price >= 100 THEN 'Mid Value'
+        ELSE 'Low Value'
+    END AS deal_tier
+FROM fact_sales s
+ORDER BY unit_margin DESC;
+```
+
+---
+
+### 5. Set Operations (UNION & UNION ALL)
+Consolidate partitioned data or period-specific records across multiple tables or subqueries:
+
+```sql
+SELECT store, revenue FROM q1_sales
+UNION ALL
+SELECT store, revenue FROM q2_sales
+ORDER BY revenue DESC;
+```
+- `UNION ALL` retains all duplicates and combines query branches.
+- `UNION` (or `UNION DISTINCT`) de-duplicates the combined result set.
+
+---
+
+### 6. Subqueries & Sub-selects
+VyanaDB supports both scalar and set membership subqueries within your statements:
+
+#### Subquery in `FROM` (Derived Tables):
+```sql
+SELECT id 
+FROM (SELECT id, price FROM items WHERE price > 100.0) AS sub 
+ORDER BY id;
+```
+
+#### Membership (`IN` / `NOT IN`):
+```sql
+SELECT name FROM users 
+WHERE id IN (SELECT user_id FROM orders WHERE total > 500);
+```
+
+#### Non-correlated Existence (`EXISTS` / `NOT EXISTS`):
+```sql
+SELECT name FROM products 
+WHERE EXISTS (SELECT 1 FROM orders WHERE qty > 100);
+```
+
+#### Non-correlated Scalar Subquery:
+```sql
+-- Find items priced above the average
+SELECT id, price 
+FROM items 
+WHERE price > (SELECT AVG(price) FROM items);
+```
+
+---
+
+## Dialect Limitations & Gaps
+
+While VyanaDB is highly capable, several SQL features are currently **unsupported** or behave with **partial implementation limitations**:
+
+| Feature / Pattern | Support Status | VyanaDB Engine Behavior / Workaround |
+|---|---|---|
+| **Window Functions (`OVER()`)** | **PARTIAL** | The parser accepts the `OVER()` syntax without raising an error but returns the function expression as a literal string column instead of executing partition calculations. |
+| **Upsert (`ON CONFLICT`)** | **NOT SUPPORTED** | Statements such as `INSERT ... ON CONFLICT DO UPDATE` are rejected. You must execute an explicit `UPDATE` followed by an `INSERT` inside a transaction. |
+| **Three-Part Column Names** | **NOT SUPPORTED** | Identifiers like `schema.table.column` are rejected with `schema.tablename.columnname is not supported`. Use short table aliases instead: `SELECT t.col FROM schema.table t`. |
+| **Sorting Unprojected Keys** | **LIMITATION** | Sorting via `ORDER BY col` requires that `col` actually appear in your `SELECT` list. |
+| **Array & ENUM Types** | **NOT SUPPORTED** | Standard PostgreSQL Array types (`TEXT[]`) and `ENUM` declarations are not natively implemented. Store them as structured `TEXT` instead. |
+| **Temporal Literals** | **LIMITATION** | `TIMESTAMP` or `DATE` filters require matching string literals (`'2024-06-15'`). Numeric timestamp integers are rejected. |

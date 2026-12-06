@@ -5,9 +5,74 @@ description: WAL-backed checkpointing, point-in-time segment snapshots, and atom
 
 VyanaDB provides durable persistence through Write-Ahead Log (WAL) checkpointing, segment-based data file structures, and atomic catalog updates.
 
-## Backup Architecture
+In addition to manual filesystem snapshots, VyanaDB includes **native, built-in SQL commands** to safely backup and restore databases locally or to S3-compatible cloud object storage without shutting down the server.
 
-VyanaDB's database state is contained within its data directory:
+---
+
+## Native SQL Backup Commands
+
+Execute backup commands directly from the REPL, REST API, or any client connection.
+
+### 1. Backup to Local Storage
+The local backup command flushes all dirty buffer pages, seals active segments, and archives the entire database into a single compressed LZ4 tarball (`.tar.lz4`) under the target directory:
+
+```sql
+-- Backup to custom directory (creates a compressed full_<timestamp>.tar.lz4 file)
+BACKUP TO LOCAL PATH '/var/backups/mydb/';
+
+-- Shortcut (defaults to './backups/' directory under your active terminal)
+BACKUP TO LOCAL;
+```
+
+### 2. Backup to S3-Compatible Object Storage
+Stream a compressed snapshot archive directly to any S3-compatible cloud object storage (such as AWS S3 or IBM Cloud Object Storage):
+
+```sql
+BACKUP TO S3 
+    ENDPOINT 'https://s3.us-south.cloud-object-storage.appdomain.cloud' 
+    ACCESS KEY 'your_access_key' 
+    SECRET KEY 'your_secret_key' 
+    BUCKET 'my-vyanadb-backups' 
+    [REGION 'us-south'];
+```
+
+---
+
+## Native SQL Restore Commands
+
+Restore your database from any previously created snapshot.
+
+> [!CAUTION]
+> **Data Overwrite Warning:** Running `RESTORE` will completely wipe the existing active segments, catalog schema, and metadata, overwriting them with the state stored in the backup. Ensure you have backed up any critical local data before proceeding.
+
+### 1. Restore from Local Backup
+Restore the database from a local uncompressed backup directory or a compressed `.tar.lz4` archive:
+
+```sql
+-- Restore from a local archive or snapshot folder
+RESTORE FROM LOCAL '/var/backups/mydb/full_1718000000.tar.lz4';
+```
+
+### 2. Restore from S3-Compatible Object Storage
+Retrieve and restore your database state directly from a compressed remote S3 backup:
+
+```sql
+RESTORE FROM S3 'backups/full_1718000000.tar.lz4'
+    ENDPOINT 'https://s3.us-south.cloud-object-storage.appdomain.cloud' 
+    ACCESS KEY 'your_access_key' 
+    SECRET KEY 'your_secret_key' 
+    BUCKET 'my-vyanadb-backups' 
+    [REGION 'us-south'];
+```
+
+---
+
+## Manual Filesystem Backups (Fallback)
+
+If you prefer to archive files directly from your terminal or script:
+
+### 1. Snapshot Directory
+To take a consistent manual backup, ensure the database process is stopped (or has flushed all active writes), and archive the `<data-dir>`:
 
 ```
 <data-dir>/
@@ -20,43 +85,15 @@ VyanaDB's database state is contained within its data directory:
 └── indexes/           # B+ Tree index structures
 ```
 
----
+```bash
+# Archive local database files manually
+tar -czvf vyanadb_backup_$(date +%Y%m%d_%H%M%S).tar.gz -C ./data .
+```
 
-## Performing a Consistent Backup
+### 2. S3 Remote Mode Backups
+When running VyanaDB with remote cloud segment storage enabled (`--storage s3` or `storage = s3` in `vyanadb.config`), the segment data resides directly in your bucket.
 
-### 1. Flush & Snapshot Local Storage
-
-To create a consistent point-in-time backup:
-
-1. **Flush Checkpoint**: Allow existing transactions to commit and WAL auto-checkpoint to sync buffered pages.
-2. **Snapshot Directory**: Copy or archive the `<data-dir>`:
-   ```bash
-   # Archive database files
-   tar -czvf vyanadb_backup_$(date +%Y%m%d_%H%M%S).tar.gz -C ./data .
-   ```
-
-### 2. S3 / IBM COS Remote Backups
-
-When using the S3 storage backend (`--storage s3`), data segments are stored remotely in your COS/S3 bucket. To back up:
-- Enable bucket versioning or lifecycle replication on the target object storage bucket.
-- Take periodic snapshots of the local metadata directory containing `catalog.json` and `vyanadb.config`.
-- The `BACKUP` and `RESTORE` commands are unavailable in S3 mode.
+- Enable **bucket versioning** and **lifecycle replication** on your bucket to prevent accidental deletion and preserve history.
+- The `BACKUP` and `RESTORE` SQL commands are unavailable when running in remote S3 storage mode.
+- Take periodic snapshots of the local directory containing `catalog.json` and `vyanadb.config` to preserve schemas and configuration.
 - The WAL stays on the local volume in S3 mode, so keep that volume persistent.
-
----
-
-## Restore Procedures
-
-### Restoring from a Snapshot
-
-1. Stop the running `vyanadb` server process.
-2. Restore or extract your backup snapshot into the target data directory:
-   ```bash
-   mkdir -p ./data_restored
-   tar -xzvf vyanadb_backup_20260101_120000.tar.gz -C ./data_restored
-   ```
-3. Start `vyanadb` pointing to the restored data directory:
-   ```bash
-   vyanadb --data-dir ./data_restored --server
-   ```
-4. VyanaDB will automatically inspect `catalog.json`, verify segment integrity, replay any pending WAL log records, and resume normal operations.

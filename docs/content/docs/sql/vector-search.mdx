@@ -106,6 +106,50 @@ LIMIT 10;
 
 ---
 
+## Vector Aggregate Functions
+
+VyanaDB supports standard aggregate functions (`MIN`, `MAX`, `AVG`, and `SUM`) evaluated **directly over vector-distance expressions** and distance operators. This lets you calculate average, minimum, or maximum similarity distance metrics across sets of vector records natively inside the SQL engine.
+
+### Supported Expressions
+Any standard vector distance function or operator shorthand can be wrapped inside an aggregate:
+
+- `MIN(embedding <=> '[...]')` / `MIN(cosine_distance(embedding, '[...]'))`
+- `AVG(embedding <-> '[...]')` / `AVG(l2_distance(embedding, '[...]'))`
+- `MAX(embedding <#>'[...]')` / `MAX(inner_product(embedding, '[...]'))`
+- `SUM(embedding <=> '[...]')` / `SUM(cosine_distance(embedding, '[...]'))`
+
+### Examples
+
+#### 1. Whole-Table Vector Aggregation
+Retrieve overall minimum and maximum semantic distances of all documents compared to a search embedding:
+
+```sql
+SELECT
+    MIN(embedding <=> '[0.85, 0.15, 0.05]') AS min_distance,
+    MAX(embedding <=> '[0.85, 0.15, 0.05]') AS max_distance
+FROM document_embeddings;
+```
+
+#### 2. Grouped Vector Aggregation (GROUP BY & HAVING)
+Calculate the average similarity distance per document category, and filter results to only keep categories whose average semantic distance is closer than `0.5`:
+
+```sql
+SELECT
+    category,
+    AVG(embedding <=> '[0.85, 0.15, 0.05]') AS avg_distance
+FROM document_embeddings
+GROUP BY category
+HAVING AVG(embedding <=> '[0.85, 0.15, 0.05]') < 0.5
+ORDER BY avg_distance ASC;
+```
+
+### Aggregate Edge Cases & Behavior
+- **NULL/Missing Vectors**: Rows with `NULL` vector columns or mismatched dimensions are automatically skipped and ignored by the aggregate calculation (similar to how standard SQL ignores relational `NULL`s).
+- **Empty Datasets**: If the query filters out all rows, the aggregate returns `NULL` rather than throwing an error.
+- **Zero Vectors**: In cosine distance aggregates, comparing against a zero-norm vector (`'[0,0,0]'`) yields an undefined distance of `NULL`, which is ignored by the aggregate.
+
+---
+
 ## Python Embedding Ingestion Example
 
 ```python

@@ -21,6 +21,7 @@ export const navGroups: NavGroup[] = [
       { slug: 'quick-start',                     title: 'Quick Start' },
       { slug: 'configuration',                   title: 'Configuration' },
       { slug: 'cli-reference',                   title: 'CLI Reference' },
+      { slug: 'sql/sql-support',                 title: 'OLAP & Dialect Support' },
       { slug: 'operations/storage-durability',   title: 'Storage & Durability' },
     ],
   },
@@ -90,6 +91,7 @@ export const pageMeta: Array<{ slug: string; title: string; description: string 
   { slug: 'quick-start',            title: 'Quick Start',            description: 'Get up and running with VyanaDB interactive REPL, single queries, script execution, TCP server, and client modes.' },
   { slug: 'configuration',          title: 'Configuration',          description: 'Configuration file syntax, parameter reference, and mode profiles in vyanadb.config.' },
   { slug: 'cli-reference',          title: 'CLI Reference',          description: 'Command-line arguments and flags supported by the vyanadb binary.' },
+  { slug: 'sql/sql-support',        title: 'OLAP & Dialect Support',  description: 'In-depth guide to star schemas, multi-table joins, CTE pipelines, set operations, and analytical query capabilities in VyanaDB.' },
   { slug: 'manual',                 title: 'VyanaDB Database Manual', description: 'Comprehensive single-page manual covering architecture, language reference, APIs, and internals.' },
 
   // SQL Statements
