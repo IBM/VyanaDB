@@ -22,6 +22,13 @@ interface DbProfile {
 
 // ── Per-DB comparison data ────────────────────────────────────────────────────
 
+const SIZE_BADGES: Record<string, string> = {
+  'Binary size': '<10 MB',
+  'Container size': '~25 MB',
+  'Operational footprint': '<10 MB',
+  'Dependencies / size': '<10 MB',
+};
+
 const DB_PROFILES: DbProfile[] = [
   {
     id: 'postgres',
@@ -31,6 +38,8 @@ const DB_PROFILES: DbProfile[] = [
     glow: 'rgba(96,165,250,0.18)',
     emoji: '🐘',
     rows: [
+      { category: 'Binary size', vyana: '<10 MB single binary', them: 'Tens of MB installed, plus shared libraries and extensions', detail: 'Server binaries, client tools, and shared libraries add up quickly. VyanaDB is one file under 10 MB.' },
+      { category: 'Container size', vyana: '~25 MB Alpine image', them: '~300–400 MB base image', detail: 'Cold-starts in milliseconds. Perfect for Kubernetes sidecars, edge nodes, and CI pipelines.' },
       { category: 'Setup', vyana: 'One binary, vyanadb --data-dir ./db', them: 'initdb, roles, pg_hba, extensions, pg_ctl', detail: 'No initdb, no shared_preload_libraries, no pg_hba.conf. Point at a directory and go.' },
       { category: 'Language', vyana: 'Pure Rust — memory-safe by construction', them: 'C — 35 years of legacy', detail: 'No buffer overflows, no null-pointer UB, no undefined C integer behaviour. Rust enforces correctness at compile time.' },
       { category: 'Run modes', vyana: 'REPL · CLI · TCP · Embedded lib · Web UI · MCP', them: 'Client-server daemon only', detail: 'Six access paths from one binary. Postgres has one: the server process.' },
@@ -40,8 +49,6 @@ const DB_PROFILES: DbProfile[] = [
       { category: 'Cloud storage', vyana: 'S3 / IBM COS built-in (--storage s3)', them: 'Needs Barman, pg_basebackup, WAL archiving', detail: 'Segments write directly to your bucket via AWS SigV4 over rustls. No SDK, no separate archiver.' },
       { category: 'Embedded library', vyana: 'vyanadb::engine::Engine Rust crate', them: 'Separate server process, libpq-sys or TCP driver', detail: 'Link the full engine — WAL, B+ trees, ACID, vectors — into your Rust service. Zero network hop.' },
       { category: 'Browser console', vyana: 'Leptos/WASM SQL shell embedded in binary', them: 'pgAdmin or DBeaver installed separately', detail: 'http://localhost:8081 — schema browser, query editor, Swagger docs. Ships with the binary.' },
-      { category: 'Container size', vyana: '~25 MB Alpine image', them: '~300–400 MB base image', detail: 'Cold-starts in milliseconds. Perfect for Kubernetes sidecars, edge nodes, and CI pipelines.' },
-      { category: 'Binary size', vyana: '<10 MB single binary', them: 'Tens of MB installed, plus shared libraries and extensions', detail: 'Server binaries, client tools, and shared libraries add up quickly. VyanaDB is one file under 10 MB.' },
       { category: 'SQL breadth', vyana: 'SQL-92 + PG-style schemas + most DML/DDL', them: 'Full SQL standard + hundreds of extensions', detail: 'VyanaDB covers ~95% of daily SQL. No stored procs, triggers, or JSONB ops yet.' },
     ],
   },
@@ -53,6 +60,7 @@ const DB_PROFILES: DbProfile[] = [
     glow: 'rgba(34,211,238,0.18)',
     emoji: '🪶',
     rows: [
+      { category: 'Binary size', vyana: '<10 MB single binary — server, vectors, web UI, MCP', them: 'Ultra-small library (~1 MB) — core engine only', detail: 'SQLite is smaller, but it is just an in-process library. VyanaDB adds a TCP server, RBAC, vectors, web console and MCP in under 10 MB.' },
       { category: 'Concurrency', vyana: 'Multi-threaded TCP server, concurrent readers', them: 'Single writer, single file — WAL mode helps but limited', detail: 'VyanaDB serves multiple concurrent TCP clients. SQLite is designed for single-process access.' },
       { category: 'Vector search', vyana: 'Native VECTOR(n) type + k-NN operators', them: 'Not supported (requires third-party extension)', detail: 'No sqlite-vec extension needed. VECTOR(n) is a first-class storage type with <->, <=>, <#> operators.' },
       { category: 'AI / MCP', vyana: 'Built-in MCP server for Claude, Cursor, Windsurf', them: 'No native MCP — third-party tools exist', detail: 'One config line and any MCP-compatible LLM agent can query your schema and run SQL.' },
@@ -60,7 +68,6 @@ const DB_PROFILES: DbProfile[] = [
       { category: 'RBAC / security', vyana: 'Users, roles, column/row-level privileges', them: 'No user model — file-system permissions only', detail: 'VyanaDB enforces row-level security policies and salt-hashed passwords. SQLite has no user concept.' },
       { category: 'Schema namespaces', vyana: 'PostgreSQL-style CREATE SCHEMA + search_path', them: 'No schemas — one namespace per file', detail: 'Organise tables into schemas with schema.table notation and SET search_path.' },
       { category: 'JDBC driver', vyana: 'Pure Java Type 4 driver bundled in box', them: 'Third-party sqlite-jdbc.jar', detail: 'jdbc:vyanadb://localhost:8926/vyanadb — works in DBeaver with zero extra download.' },
-      { category: 'Binary size', vyana: '<10 MB single binary — server, vectors, web UI, MCP', them: 'Ultra-small library (~1 MB) — core engine only', detail: 'SQLite is smaller, but it is just an in-process library. VyanaDB adds a TCP server, RBAC, vectors, web console and MCP in under 10 MB.' },
       { category: 'Browser console', vyana: 'Embedded Leptos/WASM SQL shell', them: 'None built-in — DB Browser for SQLite separately', detail: 'Open http://localhost:8081 for a full schema browser and query editor. Nothing to install.' },
       { category: 'Cloud storage', vyana: 'Native S3 / IBM COS backend', them: 'Local file only (litestream for replication)', detail: 'VyanaDB segments write directly to object storage. No third-party replication tool.' },
       { category: 'Maturity', vyana: 'v1.0.0, developer preview', them: 'Decades of production hardening — extraordinarily stable', detail: 'SQLite is one of the most tested pieces of software in existence. VyanaDB is actively built but young.' },
@@ -74,6 +81,7 @@ const DB_PROFILES: DbProfile[] = [
     glow: 'rgba(251,191,36,0.18)',
     emoji: '🦆',
     rows: [
+      { category: 'Binary size', vyana: '<10 MB single binary — server, vectors, web UI, MCP', them: 'Tens of MB (CLI / library with bundled extensions)', detail: 'VyanaDB ships a full network server, browser console and MCP endpoint in under 10 MB.' },
       { category: 'Storage model', vyana: 'Row-based slotted 8 KB pages + B+ tree indexes', them: 'Columnar — optimised for scans over wide datasets', detail: 'VyanaDB is OLTP-first: fast point queries, transactional writes, and B+ tree range scans. DuckDB wins on bulk aggregates.' },
       { category: 'Vector search', vyana: 'Native VECTOR(n) type + k-NN distance ops', them: 'VSS extension (HNSW) — experimental', detail: "VyanaDB ships vector search in the core engine. DuckDB's vss extension is still experimental." },
       { category: 'Transactions / WAL', vyana: 'Full ACID WAL with undo/redo crash recovery', them: 'ACID within a session — limited write concurrency', detail: 'BEGIN/COMMIT/ROLLBACK with crash recovery. WAL checkpoints in the background.' },
@@ -82,7 +90,6 @@ const DB_PROFILES: DbProfile[] = [
       { category: 'RBAC / security', vyana: 'Users, roles, column/row-level policies', them: 'No user model', detail: 'Fine-grained access control with row-visibility policies. DuckDB has no user management.' },
       { category: 'Embedded library', vyana: 'Rust crate — zero subprocess, full ACID', them: 'C++ library / Python / WASM / many language bindings', detail: 'DuckDB has excellent multi-language bindings. VyanaDB embeds in Rust with zero network overhead.' },
       { category: 'Cloud storage', vyana: 'Native S3 / IBM COS segments', them: 'httpfs extension reads S3/GCS parquet files', detail: 'VyanaDB persists its data segments to S3. DuckDB reads remote files — a different model.' },
-      { category: 'Binary size', vyana: '<10 MB single binary — server, vectors, web UI, MCP', them: 'Tens of MB (CLI / library with bundled extensions)', detail: 'VyanaDB ships a full network server, browser console and MCP endpoint in under 10 MB.' },
       { category: 'Heavy analytics', vyana: 'Row engine — not optimised for full-table scans', them: 'Columnar vectorised — blazing on GROUP BY / aggregates', detail: 'For heavy analytical queries over millions of rows DuckDB is the better choice.' },
     ],
   },
@@ -94,13 +101,13 @@ const DB_PROFILES: DbProfile[] = [
     glow: 'rgba(244,114,182,0.18)',
     emoji: '🔮',
     rows: [
+      { category: 'Operational footprint', vyana: '<10 MB single binary, zero deps', them: 'Standalone server, Rust binary, separate deployment', detail: 'Both are Rust-based. VyanaDB collapses the entire stack into one binary under 10 MB. Qdrant is a separate service.' },
       { category: 'Data model', vyana: 'Relational SQL + VECTOR(n) as one schema', them: 'Collections of vectors with JSON payloads — no SQL', detail: 'VyanaDB lets you JOIN embeddings with relational tables in a single SQL query. No sync job, no dual-write.' },
       { category: 'Vector indexing', vyana: 'Exact k-NN sequential scan (ANN on roadmap)', them: 'HNSW — sub-millisecond ANN at billion scale', detail: "Qdrant's HNSW scales to billions of vectors. VyanaDB exact scan works well up to ~100k vectors; ANN is roadmapped." },
       { category: 'SQL support', vyana: 'Full SQL — SELECT, JOIN, CTE, subquery, agg', them: 'No SQL — REST / gRPC API only', detail: "Write a single SQL query that combines ORDER BY embedding <=> '[…]' with WHERE, JOIN, and GROUP BY." },
       { category: 'Hybrid search', vyana: 'SQL WHERE + vector ORDER BY in one query', them: 'Payload filter + vector score — separate API call', detail: 'No dual-system queries. Your relational filters and vector similarity rank in one execution plan.' },
       { category: 'Transactions / ACID', vyana: 'Full WAL-backed ACID transactions', them: 'No SQL transactions — eventual consistency model', detail: 'BEGIN/COMMIT/ROLLBACK with crash recovery. Insert vectors and relational data atomically.' },
       { category: 'AI / MCP', vyana: 'Built-in MCP server — LLM agents query directly', them: 'REST/gRPC API only — LLM adapters built separately', detail: 'Your AI agent can list tables, describe schemas, and run hybrid queries via the native MCP endpoint.' },
-      { category: 'Operational footprint', vyana: '<10 MB single binary, zero deps', them: 'Standalone server, Rust binary, separate deployment', detail: 'Both are Rust-based. VyanaDB collapses the entire stack into one binary. Qdrant is a separate service.' },
       { category: 'Scale ceiling', vyana: '~100k vectors comfortable; billions needs ANN', them: 'Billions of vectors with HNSW — built for scale', detail: 'For RAG pipelines with tens of millions of vectors in production, Qdrant wins today.' },
       { category: 'RBAC / auth', vyana: 'Users, roles, row-level security policies', them: 'API key auth — no row-level granularity', detail: 'VyanaDB enforces per-user row visibility policies on the relational and vector data alike.' },
     ],
@@ -113,6 +120,7 @@ const DB_PROFILES: DbProfile[] = [
     glow: 'rgba(249,115,22,0.18)',
     emoji: '🍃',
     rows: [
+      { category: 'Dependencies / size', vyana: '<10 MB single binary', them: '~700 MB+ docker image (community)', detail: "VyanaDB is one file under 10 MB and cold-starts in milliseconds. MongoDB's Alpine image is ~300+ MB." },
       { category: 'Data model', vyana: 'Relational SQL — structured, constrained schemas', them: 'Document store — flexible BSON/JSON, schema-optional', detail: 'VyanaDB enforces PRIMARY KEY, FOREIGN KEY, CHECK, UNIQUE. MongoDB is schema-flexible by default.' },
       { category: 'Query language', vyana: 'Standard SQL — SELECT, JOIN, CTE, subquery', them: 'MongoDB Query Language (MQL) — JSON-based API', detail: 'SQL is portable, widely known, and toolable. MQL is MongoDB-specific.' },
       { category: 'ACID transactions', vyana: 'Full row-level ACID + WAL crash recovery', them: 'Multi-document ACID since v4 — with overhead', detail: 'VyanaDB is ACID from the start. MongoDB added multi-doc transactions later; they carry significant overhead.' },
@@ -120,7 +128,6 @@ const DB_PROFILES: DbProfile[] = [
       { category: 'AI / MCP', vyana: 'Built-in MCP endpoint — works anywhere', them: 'MongoDB Atlas MCP connector — Atlas only', detail: 'VyanaDB MCP works on localhost with no cloud dependency.' },
       { category: 'Setup', vyana: 'One binary, zero config', them: 'mongod process, auth config, replica set for ACID', detail: 'No mongod, no keyfile, no rs.initiate(). Point at a directory and start querying.' },
       { category: 'Embedded library', vyana: 'Rust crate — embed in any Rust service', them: 'Separate process — no embeddable lib', detail: 'Link vyanadb::engine::Engine directly. MongoDB always runs as a separate server.' },
-      { category: 'Dependencies / size', vyana: '<10 MB single binary', them: '~700 MB+ docker image (community)', detail: "VyanaDB cold-starts in milliseconds. MongoDB's Alpine image is ~300+ MB." },
       { category: 'Ecosystem', vyana: 'Early — TCP, JDBC, REST, MCP', them: 'Massive — drivers for every language, Compass, Atlas', detail: "MongoDB's ecosystem is unmatched. VyanaDB is early-stage but growing." },
     ],
   },
@@ -132,6 +139,7 @@ const DB_PROFILES: DbProfile[] = [
     glow: 'rgba(251,113,133,0.18)',
     emoji: '⚡',
     rows: [
+      { category: 'Binary size', vyana: '<10 MB single binary — SQL, vectors, web UI, MCP', them: 'redis-server is a few MB; modules (RedisSearch) add more', detail: 'Redis core is tiny, but vector search and SQL-like querying need extra modules. VyanaDB bundles them in under 10 MB.' },
       { category: 'Persistence', vyana: 'WAL-backed durable storage by default', them: 'In-memory primary — RDB/AOF persistence is optional', detail: 'VyanaDB never loses committed data on crash. Redis persistence is opt-in and snapshot-based.' },
       { category: 'Data model', vyana: 'Relational SQL with full constraint enforcement', them: 'Data structures: strings, hashes, lists, sets, sorted sets', detail: 'VyanaDB gives you JOIN, GROUP BY, subqueries, CTEs, FOREIGN KEY. Redis gives you O(1) data structures.' },
       { category: 'Query language', vyana: 'Standard SQL', them: 'Command-based API — GET, SET, ZADD, HGETALL…', detail: 'SQL is expressive and portable. Redis commands are fast but not query-language expressive.' },
@@ -141,7 +149,6 @@ const DB_PROFILES: DbProfile[] = [
       { category: 'ACID transactions', vyana: 'Full WAL-backed ACID', them: 'MULTI/EXEC — optimistic, no rollback on logic error', detail: 'VyanaDB gives you true ROLLBACK on any error inside a transaction. Redis MULTI does not.' },
       { category: 'Setup', vyana: 'One binary, zero config', them: 'redis-server, redis.conf, optional TLS config', detail: 'No redis.conf, no bind-address, no requirepass setup. Just run the binary.' },
       { category: 'Embedded library', vyana: 'Rust crate — embed in Rust services', them: 'Separate server — no embeddable lib', detail: 'Link the full VyanaDB engine directly. Redis always requires a separate process.' },
-      { category: 'Binary size', vyana: '<10 MB single binary — SQL, vectors, web UI, MCP', them: 'redis-server is a few MB; modules (RedisSearch) add more', detail: 'Redis core is tiny, but vector search and SQL-like querying need extra modules. VyanaDB bundles them in under 10 MB.' },
     ],
   },
 ];
@@ -236,6 +243,8 @@ function DbSelector({ active, onChange }: { active: string; onChange: (id: strin
 
 function ComparisonTable({ profile }: { profile: DbProfile }) {
   const [hovered, setHovered] = useState<number | null>(null);
+  const [pinned, setPinned] = useState<number | null>(0);
+  const activeIdx = hovered ?? pinned;
 
   return (
     <AnimatePresence mode="wait">
@@ -261,39 +270,60 @@ function ComparisonTable({ profile }: { profile: DbProfile }) {
         </div>
 
         {/* Rows */}
-        {profile.rows.map((row, i) => (
-          <motion.div
-            key={row.category}
-            className="grid grid-cols-[1fr_1.3fr_1.3fr] gap-x-4 px-5 cursor-default border-b border-line last:border-b-0"
-            style={{
-              background: hovered === i ? 'rgba(62,207,142,0.04)' : 'transparent',
-              transition: 'background 0.15s',
-              paddingTop: '12px',
-              paddingBottom: '12px',
-            }}
-            onHoverStart={() => setHovered(i)}
-            onHoverEnd={() => setHovered(null)}
-          >
-            <span className="text-[12.5px] font-semibold text-mist/75 self-start pt-[1px]">{row.category}</span>
-
-            <div className="flex flex-col gap-0.5">
-              <span className="text-[12.5px] font-medium" style={{ color: '#3ECF8E' }}>{row.vyana}</span>
-              <AnimatePresence>
-                {hovered === i && (
-                  <motion.span
-                    className="text-[11px] leading-[1.55] text-pulse/80"
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.17 }}
-                  >{row.detail}</motion.span>
+        {profile.rows.map((row, i) => {
+          const sizeBadge = SIZE_BADGES[row.category];
+          const isSizeRow = Boolean(sizeBadge);
+          const isExpanded = activeIdx === i;
+          return (
+            <motion.div
+              key={row.category}
+              className="grid grid-cols-[1fr_1.3fr_1.3fr] gap-x-4 px-5 cursor-pointer border-b border-line last:border-b-0"
+              style={{
+                background: isExpanded
+                  ? 'rgba(62,207,142,0.06)'
+                  : isSizeRow
+                    ? 'rgba(62,207,142,0.025)'
+                    : 'transparent',
+                boxShadow: isSizeRow ? 'inset 3px 0 0 #3ECF8E' : 'none',
+                transition: 'background 0.15s',
+                paddingTop: '12px',
+                paddingBottom: '12px',
+              }}
+              onClick={() => setPinned(pinned === i ? null : i)}
+              onHoverStart={() => setHovered(i)}
+              onHoverEnd={() => setHovered(null)}
+            >
+              <div className="flex items-center gap-2 self-start pt-[1px] flex-wrap">
+                <span className="text-[12.5px] font-semibold text-mist/85">{row.category}</span>
+                {sizeBadge && (
+                  <span
+                    className="font-mono text-[9.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
+                    style={{ background: 'rgba(62,207,142,0.14)', color: '#3ECF8E', border: '1px solid rgba(62,207,142,0.3)' }}
+                  >
+                    {sizeBadge}
+                  </span>
                 )}
-              </AnimatePresence>
-            </div>
+              </div>
 
-            <span className="text-[12.5px] self-start pt-[1px] text-mist">{row.them}</span>
-          </motion.div>
-        ))}
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[12.5px] font-medium" style={{ color: '#3ECF8E' }}>{row.vyana}</span>
+                <AnimatePresence>
+                  {isExpanded && (
+                    <motion.span
+                      className="text-[11.5px] leading-[1.55] text-pulse/85"
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.17 }}
+                    >{row.detail}</motion.span>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              <span className="text-[12.5px] self-start pt-[1px] text-mist">{row.them}</span>
+            </motion.div>
+          );
+        })}
 
       </motion.div>
     </AnimatePresence>
@@ -385,7 +415,7 @@ export default function VsPostgres() {
       {/* ── Comparison table ── */}
       <FadeUp delay={0.1} className="mb-16">
         <p className="font-mono text-[10.5px] text-slate uppercase tracking-[0.12em] mb-3 text-center">
-          Hover any row for context
+          Click or hover any row for context
         </p>
         <ComparisonTable profile={profile} />
       </FadeUp>
