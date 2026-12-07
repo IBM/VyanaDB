@@ -4,6 +4,7 @@ import { useRef, useState, useEffect, type ReactNode } from 'react';
 import { CURRENT_VERSION, CURRENT_VERSION_NUMBER } from '../data/version';
 import Contributors from '../components/Contributors';
 import VsPostgres from '../components/VsPostgres';
+import BinaryFootprint from '../components/BinaryFootprint';
 
 const layers = [
   {
@@ -278,58 +279,163 @@ function FadeIn({ children, delay = 0, className = '' }: { children: ReactNode; 
   );
 }
 
-// Blinking cursor
-function TerminalCursor() {
-  return (
-    <motion.span
-      className="inline-block w-[2px] h-[1em] align-middle ml-0.5"
-      style={{ background: '#28C840', verticalAlign: 'middle' }}
-      animate={{ opacity: [1, 1, 0, 0] }}
-      transition={{ duration: 1, repeat: Infinity, times: [0, 0.49, 0.5, 1] }}
-    />
-  );
-}
-
-// Typewriter that starts after `startDelay` ms, types at `speed` ms/char
-function Typewriter({ text, startDelay = 0, speed = 38 }: { text: string; startDelay?: number; speed?: number }) {
-  const [displayed, setDisplayed] = useState('');
-  const [done, setDone] = useState(false);
-
-  useEffect(() => {
-    let i = 0;
-    let timeout: ReturnType<typeof setTimeout>;
-    const start = setTimeout(() => {
-      const tick = () => {
-        i++;
-        setDisplayed(text.slice(0, i));
-        if (i < text.length) {
-          timeout = setTimeout(tick, speed);
-        } else {
-          setDone(true);
-        }
-      };
-      tick();
-    }, startDelay);
-    return () => { clearTimeout(start); clearTimeout(timeout); };
-  }, [text, startDelay, speed]);
-
-  return (
-    <>
-      <span style={{ color: '#e2e2e2', letterSpacing: '0.01em' }}>{displayed}</span>
-      {/* cursor blinks while typing, stays blinking when done */}
-      {(!done || displayed.length > 0) && <TerminalCursor />}
-    </>
-  );
-}
-
-// ── Quick Start Section ────────────────────────────────────────────────────
-
 // ── Platform-aware install steps ──────────────────────────────────────────────
 
 type QsLineType = { type: string; text: string };
 
 const REL_URL = 'https://github.com/IBM/VyanaDB/releases/download';
 const VER = CURRENT_VERSION_NUMBER;
+
+type ReleaseTargetId =
+  | 'macos-arm64'
+  | 'macos-amd64'
+  | 'linux-amd64'
+  | 'linux-arm64'
+  | 'windows-amd64'
+  | 'windows-arm64';
+
+const HERO_DOWNLOADS: Record<ReleaseTargetId, { label: string; url: string }> = {
+  'macos-arm64': {
+    label: 'macOS Apple Silicon (arm64)',
+    url: `${REL_URL}/v${VER}/vyanadb-${VER}-macos-arm64.tar.gz`,
+  },
+  'macos-amd64': {
+    label: 'macOS Intel (amd64)',
+    url: `${REL_URL}/v${VER}/vyanadb-${VER}-macos-amd64.tar.gz`,
+  },
+  'linux-amd64': {
+    label: 'Linux x86_64 (amd64)',
+    url: `${REL_URL}/v${VER}/vyanadb-${VER}-linux-amd64.tar.gz`,
+  },
+  'linux-arm64': {
+    label: 'Linux ARM64 (arm64)',
+    url: `${REL_URL}/v${VER}/vyanadb-${VER}-linux-arm64.tar.gz`,
+  },
+  'windows-amd64': {
+    label: 'Windows x86_64 (amd64)',
+    url: `${REL_URL}/v${VER}/vyanadb-${VER}-windows-amd64.zip`,
+  },
+  'windows-arm64': {
+    label: 'Windows ARM64 (arm64)',
+    url: `${REL_URL}/v${VER}/vyanadb-${VER}-windows-arm64.zip`,
+  },
+};
+
+function detectArchSync(os: 'mac' | 'linux' | 'windows'): 'arm64' | 'amd64' {
+  if (typeof navigator === 'undefined') return os === 'mac' ? 'arm64' : 'amd64';
+  const combined = `${navigator.userAgent} ${navigator.platform ?? ''}`.toLowerCase();
+  if (/\b(arm64|aarch64|armv8|arm)\b/.test(combined)) return 'arm64';
+  if (os === 'mac') {
+    try {
+      const canvas = document.createElement('canvas');
+      const gl = canvas.getContext('webgl');
+      const renderer = String(gl?.getParameter(gl.RENDERER) ?? '').toLowerCase();
+      if (renderer.includes('apple')) return 'arm64';
+      if (renderer.includes('intel') || renderer.includes('amd')) return 'amd64';
+    } catch {
+      // ignore WebGL lookup errors
+    }
+    return 'arm64';
+  }
+  return 'amd64';
+}
+
+function makeTargetId(os: 'mac' | 'linux' | 'windows', arch: 'arm64' | 'amd64'): ReleaseTargetId {
+  if (os === 'mac') return arch === 'arm64' ? 'macos-arm64' : 'macos-amd64';
+  if (os === 'linux') return arch === 'arm64' ? 'linux-arm64' : 'linux-amd64';
+  return arch === 'arm64' ? 'windows-arm64' : 'windows-amd64';
+}
+
+function HeroDownloadActions() {
+  const [targetId, setTargetId] = useState<ReleaseTargetId>('macos-arm64');
+
+  useEffect(() => {
+    const os = detectOS();
+    setTargetId(makeTargetId(os, detectArchSync(os)));
+
+    const navWithUAData = navigator as Navigator & {
+      userAgentData?: { getHighEntropyValues?: (hints: string[]) => Promise<{ architecture?: string }> };
+    };
+    navWithUAData.userAgentData?.getHighEntropyValues?.(['architecture'])
+      .then(({ architecture }) => {
+        if (!architecture) return;
+        const arch = architecture.toLowerCase().includes('arm') ? 'arm64' : 'amd64';
+        setTargetId(makeTargetId(os, arch));
+      })
+      .catch(() => {});
+  }, []);
+
+  const target = HERO_DOWNLOADS[targetId];
+
+  return (
+    <motion.div
+      className="max-w-[580px] mx-auto rounded-2xl border border-line bg-surface/80 backdrop-blur px-6 py-5"
+      style={{ boxShadow: '0 16px 40px rgba(0,0,0,0.22)' }}
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.55, delay: 1.45 }}
+    >
+      <div className="flex flex-wrap items-center justify-center gap-3 mb-3">
+        <motion.a
+          href={target.url}
+          target="_blank"
+          rel="noreferrer"
+          whileHover={{ scale: 1.03, y: -1 }}
+          whileTap={{ scale: 0.97 }}
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-[13.5px] font-semibold transition-colors"
+          style={{
+            background: 'rgba(62,207,142,0.14)',
+            border: '1px solid rgba(62,207,142,0.4)',
+            color: '#3ECF8E',
+          }}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          Download v{VER} (&lt;10 MB)
+        </motion.a>
+
+        <Link
+          to="/docs/installation"
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-line text-[13px] font-medium text-mist hover:border-pulse/40 hover:text-pulse transition-colors"
+        >
+          Installation Steps →
+        </Link>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 font-mono text-[11px] text-slate">
+        <label className="inline-flex items-center gap-1.5">
+          <span className="text-slate-dark">Target:</span>
+          <select
+            aria-label="Select download platform and architecture"
+            value={targetId}
+            onChange={(e) => setTargetId(e.target.value as ReleaseTargetId)}
+            className="rounded-md border border-line bg-surface2 px-2 py-0.5 text-[11px] text-mist focus:outline-none focus:border-pulse/50 cursor-pointer"
+          >
+            {(Object.keys(HERO_DOWNLOADS) as ReleaseTargetId[]).map((id) => (
+              <option key={id} value={id}>
+                {HERO_DOWNLOADS[id].label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span aria-hidden className="text-slate-dark">·</span>
+        <span>0 runtime deps</span>
+        <span aria-hidden className="text-slate-dark">·</span>
+        <a
+          href="https://github.com/IBM/VyanaDB/releases/latest"
+          target="_blank"
+          rel="noreferrer"
+          className="text-pulse hover:text-pulse-bright underline underline-offset-2"
+        >
+          SHA256SUMS ↗
+        </a>
+      </div>
+    </motion.div>
+  );
+}
 
 const INSTALL_STEPS: Record<string, {
   shell: string;
@@ -1200,7 +1306,7 @@ export default function HomePage() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={{ duration: 0.55, delay: 0.85, ease: [0.22, 1, 0.36, 1] }}
           >
-            HYBRID OLTP/OLAP · VECTOR-NATIVE · AI-READY · CLOUD-NATIVE
+            HYBRID OLTP/OLAP · VECTOR-NATIVE · &lt;10 MB BINARY · AI-READY
           </motion.div>
 
           <motion.div
@@ -1250,7 +1356,8 @@ export default function HomePage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 1.2, ease: 'easeOut' }}
           >
-            Written in pure Rust, VyanaDB delivers high-performance SQL with{' '}
+            Written in pure Rust as a{' '}
+            <strong className="text-mist">&lt;10 MB single binary</strong>, VyanaDB delivers high-performance SQL with{' '}
             <strong className="text-pulse">WAL-backed ACID transactions</strong>,{' '}
             <strong className="text-pulse-bright">B+ tree indexes</strong>, native{' '}
             <strong className="text-ember">vector search</strong>, and an{' '}
@@ -1280,47 +1387,8 @@ export default function HomePage() {
             </motion.div>
           </motion.div>
 
-          {/* Install snippet — macOS terminal style */}
-          <motion.div
-            className="max-w-[580px] mx-auto rounded-2xl overflow-hidden"
-            style={{
-              background: '#1a1a1a',
-              boxShadow: '0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.08)',
-            }}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 1.5 }}
-            whileHover={{ boxShadow: '0 24px 64px rgba(0,0,0,0.7), 0 0 0 1px rgba(62,207,142,0.3)' }}
-          >
-            {/* Title bar */}
-            <div
-              className="flex items-center gap-2 px-4 py-[10px] relative select-none"
-              style={{ background: '#323232', borderBottom: '1px solid rgba(255,255,255,0.10)' }}
-            >
-              <span className="w-[13px] h-[13px] rounded-full flex-shrink-0" style={{ background: '#FF5F57', boxShadow: '0 0 0 0.5px rgba(0,0,0,0.25)' }} />
-              <span className="w-[13px] h-[13px] rounded-full flex-shrink-0" style={{ background: '#FEBC2E', boxShadow: '0 0 0 0.5px rgba(0,0,0,0.25)' }} />
-              <span className="w-[13px] h-[13px] rounded-full flex-shrink-0" style={{ background: '#28C840', boxShadow: '0 0 0 0.5px rgba(0,0,0,0.25)' }} />
-              <span
-                className="absolute left-1/2 -translate-x-1/2 text-[12px] font-medium"
-                style={{ color: '#9a9a9a', fontFamily: '-apple-system, "SF Pro Text", sans-serif', letterSpacing: '0.01em' }}
-              >
-                bash
-              </span>
-            </div>
-            {/* Command body */}
-            <div className="px-5 py-[14px] text-left flex items-center gap-3" style={{ fontFamily: '"SF Mono", "Fira Code", "Cascadia Code", monospace', fontSize: '13.5px' }}>
-              <span style={{ color: '#28C840', userSelect: 'none', flexShrink: 0 }}>$</span>
-              <Typewriter text="brew install vyanadb" startDelay={1600} speed={38} />
-            </div>
-            {/* Footer note — inside the card so it's on dark bg, not under the shadow */}
-            <div
-              className="px-5 py-2.5 text-center"
-              style={{ borderTop: '1px solid rgba(255,255,255,0.07)', fontFamily: '"SF Mono", "Fira Code", "Cascadia Code", monospace', fontSize: '11px', color: '#7a7a7a' }}
-            >
-              see{' '}
-              <Link to="/docs/installation" style={{ color: '#3ECF8E', textDecoration: 'underline', textUnderlineOffset: '3px' }}>Installation Guide</Link>
-            </div>
-          </motion.div>
+          {/* Download button + installation steps */}
+          <HeroDownloadActions />
 
         </motion.div>
       </section>
@@ -1332,7 +1400,7 @@ export default function HomePage() {
         <FadeUp className="text-center mb-16">
           <p className="eyebrow mb-3">WHY VYANADB</p>
           <h2 className="section-title font-display text-3xl font-bold mb-2">Built around one idea: one engine, both workloads.</h2>
-          <p className="text-slate text-[15px] max-w-[500px] mx-auto">One binary. All the features. No external dependencies.</p>
+          <p className="text-slate text-[15px] max-w-[520px] mx-auto">One &lt;10 MB binary. All the features. No external dependencies.</p>
         </FadeUp>
 
         {/* ── Why VyanaDB: arc wheel · detail · engine card ── */}
@@ -1450,8 +1518,9 @@ export default function HomePage() {
                     })}
                     <rect x="128" y="48" width="104" height="124" rx="16" fill="rgb(var(--c-surface2))" stroke={accent + '88'} strokeWidth="1.5" />
                     <rect x="140" y="60" width="80" height="100" rx="10" fill="none" stroke="rgb(var(--c-line))" strokeDasharray="3 4" />
-                    <text x="180" y="104" textAnchor="middle" fontSize="12" fontFamily="monospace" fontWeight="800" fill="rgb(var(--c-mist))">VYANADB</text>
-                    <text x="180" y="122" textAnchor="middle" fontSize="8.5" fontFamily="monospace" fill="rgb(var(--c-slate-dark))">ONE BINARY</text>
+                    <text x="180" y="102" textAnchor="middle" fontSize="12" fontFamily="monospace" fontWeight="800" fill="rgb(var(--c-mist))">VYANADB</text>
+                    <text x="180" y="120" textAnchor="middle" fontSize="8" fontFamily="monospace" fill="rgb(var(--c-slate-dark))">ONE BINARY</text>
+                    <text x="180" y="135" textAnchor="middle" fontSize="8.5" fontFamily="monospace" fontWeight="700" fill="#3ECF8E">&lt;10 MB</text>
                     <motion.circle r="4" fill={accent} initial={{ cx: 60, cy: 110, opacity: 0 }}
                       animate={(isRunning && (pulseLeft || pulseRight))
                         ? { cx: isOltp ? [60, 128] : [300, 232], cy: [nodeY(idx) + 18, 110], opacity: [0, 1, 0] }
@@ -1659,6 +1728,9 @@ export default function HomePage() {
 
         </motion.div>
       </section>
+
+      {/* ── Binary Footprint X-Ray (<10 MB) ── */}
+      <BinaryFootprint />
 
       {/* ── Query Journey ── */}
       <QueryJourneySection />

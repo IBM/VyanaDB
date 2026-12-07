@@ -5,13 +5,14 @@ description: High-performance SQL database engine written in Rust for interactiv
 
 VyanaDB is a **high-performance SQL database engine written in Rust**, designed for both interactive use and server deployments. It provides a full SQL interface backed by a segment-based storage engine, B+ tree indexes, a Write-Ahead Log (WAL) for crash recovery, and an LRU buffer pool for efficient page caching.
 
-It runs as a standalone interactive REPL, a non-interactive script executor, or a pure TCP SQL server — all from a single binary with zero external dependencies.
+It runs as a standalone interactive REPL, a non-interactive script executor, or a pure TCP SQL server — all from a **single statically-linked binary under 10 MB** with zero external dependencies.
 
 ## Why VyanaDB?
 
 | Feature | Description |
 |---|---|
-| **🦀 Pure Rust** | Memory-safe, fast, single statically-linked binary with zero dependencies |
+| **Single Binary** | **Under 10 MB** single statically-linked Rust binary with zero runtime dependencies — includes server, vectors, Web UI, and MCP |
+| **🦀 Pure Rust** | Memory-safe, fast execution without external C libraries (`rustls` TLS, no OpenSSL/libpq required) |
 | **🗂️ Schemas** | `CREATE SCHEMA` / dotted `schema.table` names with `search_path` |
 | **⚡ Segment Storage** | Page-based slotted storage with configurable segment sizes (`dev` / `medium` / `large`) |
 | **📇 B+ Tree Indexes** | `CREATE INDEX` with automatic post-ALTER rebuild; accelerates equality, range, and `IN` lookups |
@@ -30,6 +31,8 @@ It runs as a standalone interactive REPL, a non-interactive script executor, or 
 
 | Aspect | Value |
 |--------|-------|
+| Binary size | `< 10 MB` single statically-linked binary (server, vectors, Web UI, MCP) |
+| Container image | `~25 MB` Alpine image |
 | Language | Rust 2021 edition |
 | Page size | 8 KB slotted pages |
 | Segment sizes | `dev` (32 MB) · `medium` (128 MB) · `large` (512 MB) |

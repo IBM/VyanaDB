@@ -39,7 +39,7 @@ Welcome to the comprehensive VyanaDB manual. This reference provides an all-in-o
 ## 1. Introduction
 
 **VyanaDB** is a lightweight, pure-Rust SQL and vector database engine. It provides:
-- **Zero-Dependency Single Binary**: Statically linked, memory-safe, with no external C dependencies or runtime services.
+- **Zero-Dependency Single Binary (<10 MB)**: One statically-linked, memory-safe executable under 10 MB containing the SQL engine, vector search, TCP server, browser Web UI, and MCP server — with no external C dependencies or runtime services.
 - **Embedded or Networked**: Operates as an in-process library (sub-microsecond local queries) or as a high-concurrency TCP daemon.
 - **Transactional Slotted Storage**: Fixed 8 KB slotted pages with Write-Ahead Logging (WAL) and B+ tree index acceleration.
 - **Native Vector Engine**: High-dimensional `VECTOR(n)` embeddings with Euclidean, Cosine, and Inner Product distance operators.

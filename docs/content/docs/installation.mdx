@@ -5,7 +5,9 @@ description: Install VyanaDB on Linux, macOS, or Windows from pre-built binaries
 
 ## Pre-built Binaries
 
-Pre-built standalone binaries are attached to each [GitHub release](https://github.com/IBM/VyanaDB/releases). Download the archive for your platform, extract it, and run the binary directly — no runtime dependencies required.
+Pre-built standalone binaries are attached to each [GitHub release](https://github.com/IBM/VyanaDB/releases). Download the archive for your platform, extract it, and run the binary directly — **one file under 10 MB** with no runtime dependencies required.
+
+> **Single `< 10 MB` Binary:** Unlike traditional database distributions where server binaries, client tools, extensions, and shared libraries add up to tens of megabytes, the entire VyanaDB executable — SQL engine, ACID WAL, B+ trees, native `VECTOR(n)` search, TCP server, Leptos/WASM Web UI, MCP server, and S3/COS backend — ships as **one file under 10 MB**.
 
 ### Download & Run (Linux AMD64 example)
 
@@ -45,7 +47,7 @@ Each archive extracts to a folder of the same name containing the `vyanadb` bina
 
 ## Docker / Podman
 
-Pull and run the latest image. The container runs as a non-root user (`vyana`, UID 1001) on a minimal `debian:bookworm-slim` base.
+Pull and run the latest image. Because the `vyanadb` binary itself is **under 10 MB** with zero external shared-library dependencies, container images stay minimal (`~25 MB` on Alpine, or a slim `debian:bookworm-slim` base running as non-root user `vyana`, UID 1001) and cold-start in milliseconds.
 
 ```bash
 podman run -d \
