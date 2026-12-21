@@ -36,7 +36,6 @@ User accounts carry individual attributes that control what they are permitted t
 | `CREATEDB` | Allowed to create databases and schemas. |
 | `CREATEROLE` | Allowed to create roles and issue `GRANT` / `REVOKE` statements. |
 | `NOLOGIN` | Account cannot authenticate. Useful for service roles. |
-| `CONNECTION LIMIT n` | Maximum number of concurrent sessions. `-1` means unlimited (default). |
 
 Set attributes when creating a user or modify them later with `ALTER USER`:
 
@@ -44,13 +43,14 @@ Set attributes when creating a user or modify them later with `ALTER USER`:
 -- Create a user with specific attributes
 CREATE USER alice WITH PASSWORD 'secret'
     CREATEDB
-    CREATEROLE
-    CONNECTION LIMIT 10;
+    CREATEROLE;
 
 -- Modify attributes on an existing user
 ALTER USER alice WITH SUPERUSER;
-ALTER USER alice WITH NOCREATEDB CONNECTION LIMIT 5;
+ALTER USER alice WITH NOCREATEDB;
 ```
+
+> **Connection limit:** Every user is limited to exactly **one** concurrent connection. This limit is fixed and not configurable. `CONNECTION LIMIT n` (including `-1`) is rejected in both `CREATE USER` and `ALTER USER`, and a second connection as the same user fails with `too many connections for user <name> (limit 1)`. If your application uses a connection pool, set its size to 1.
 
 ---
 

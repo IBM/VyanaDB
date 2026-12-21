@@ -54,7 +54,7 @@ jdbc:vyanadb://127.0.0.1:8926/vyanadb?user=alice&password=s3cret%21
 |---|---|
 | `28000` | Login rejected (wrong, empty or unknown credentials) |
 | `08001` | Connection or network error |
-| `53300` | Connection limit reached (`CONNECTION LIMIT`) |
+| `53300` | Connection limit reached (each user is limited to one concurrent connection) |
 
 Without TLS the password travels unencrypted; see [TLS](#tls-encrypted-connections) below.
 
