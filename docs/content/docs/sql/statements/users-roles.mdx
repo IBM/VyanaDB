@@ -21,9 +21,10 @@ CREATE USER username WITH PASSWORD 'password'
     [SUPERUSER]           -- Bypasses all authorization checks
     [CREATEDB]            -- Permission to create databases/schemas
     [CREATEROLE]          -- Permission to create roles
-    [NOLOGIN]             -- Prohibits authentication
-    [CONNECTION LIMIT n]; -- Max concurrent sessions (1 is enforced)
+    [NOLOGIN];            -- Prohibits authentication
 ```
+
+> **Note:** Every user is limited to one concurrent connection. This is fixed and not configurable; `CONNECTION LIMIT n` (including `-1`) is rejected with an error in `CREATE USER` and `ALTER USER`.
 
 > **Security Note:** All created users must have a non-empty password. For remote access (TCP wire, JDBC, Web UI, MCP, REST), create a dedicated user with a password via the local CLI before connecting remotely.
 
